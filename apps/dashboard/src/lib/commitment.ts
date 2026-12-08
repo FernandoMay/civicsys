@@ -86,8 +86,10 @@ export function commitmentDisclosure(mode: string | null): string {
     case "commitment_v1":
       return (
         "UNVERIFIED_COMMITMENT — el recuento se indexa por nullificador y no guarda tu " +
-        "dirección, pero (a) la pertenencia al padrón NO está probada en cadena y " +
-        "(b) la transacción que enviaste sigue teniendo una cuenta origen visible. " +
+        "dirección, pero (a) la pertenencia al padrón NO está probada en cadena, " +
+        "(b) el nullificador lo elige quien vota, así que una persona puede emitir varias " +
+        "boletas distintas y este modo NO garantiza un voto por persona, y " +
+        "(c) la transacción que enviaste sigue teniendo una cuenta origen visible. " +
         "No es anonimato."
       );
     case "public_v1":

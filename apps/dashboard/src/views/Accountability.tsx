@@ -50,7 +50,9 @@ export default function Accountability({
               </div>
               <p className="font-body-sm text-body-sm text-on-surface-variant">
                 Cada fila es una entrada real de <code>brujula-accountability</code>:
-                sin edición ni borrado; una corrección es un reporte nuevo.
+                sin edición ni borrado; una corrección es un reporte nuevo. Anclar es
+                permissionless: el autor de la fila es quien la envió, no una
+                acreditación del contenido.
               </p>
             </div>
           </div>

@@ -84,6 +84,7 @@ Legend: `[x]` done and verified · `[~]` implemented, not accepted end-to-end ·
 
 ## Contract review notes (no redeploy available here)
 
+Full analysis, severity and mitigation: [`docs/security-review-2026-12-08.md`](docs/security-review-2026-12-08.md).
 Found while auditing the four contracts on 2026-12-08. None is exploitable by
 itself, and changing a contract invalidates the recorded wasm evidence until it
 is redeployed, so they are recorded rather than patched:

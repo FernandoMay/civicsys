@@ -119,6 +119,8 @@ jobs:
       - run: pnpm --filter @brugulacivica/dashboard typecheck
       - name: Dashboard tests (fail-closed rendering, wallet boundary, commitments)
         run: pnpm --filter @brugulacivica/dashboard test
+      - name: Netlify function tests (pinning validation and abuse controls)
+        run: pnpm test:functions
       - name: Build dashboard
         run: pnpm --filter @brugulacivica/dashboard build
 
