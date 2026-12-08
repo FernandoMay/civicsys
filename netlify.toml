@@ -31,3 +31,14 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# The deployed response carried no framing, sniffing or referrer policy. None of
+# these changes app behaviour; a CSP is deliberately absent until the inline
+# styles, Google Fonts and the explorer links have been enumerated.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
