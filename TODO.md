@@ -83,8 +83,9 @@ Legend: `[x]` done and verified · `[~]` implemented, not accepted end-to-end ·
 - [ ] **Automatic claim extraction (Phase 3).** Today the operator declares
       the literal claims to check. There is no extraction from unstructured
       prose.
-- [ ] Remove the duplicated design tokens (`design/` and `packages/design/`
-      carry identical files; the dashboard reads the root one)
+- [x] One design source: `packages/design` is both the Tailwind preset and the
+      dashboard's `publicDir`; the duplicated root `design/` tree was removed
+      (dashboard build + 125 tests verified).
 
 ## Contract review notes (no redeploy available here)
 

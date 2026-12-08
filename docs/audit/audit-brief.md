@@ -100,6 +100,24 @@ disposition (fix, accept, redesign). Re-test after fixes on the same pinned
 toolchain. The report path is expected at `docs/audit/independent-audit.md` so
 `./scripts/mainnet-preflight.sh` can require it.
 
+The report must additionally contain, explicitly:
+
+- **The four audited wasm SHA-256 values** and the code state they correspond
+  to (commit/tag). If any artifact changes afterwards, the report must say
+  whether its conclusion still applies; an audit of different bytecode is a
+  different audit.
+- New findings, plus an explicit attempt to **falsify C1–C6** (not a restatement
+  of them).
+- A justified severity and an exploitation scenario for every finding.
+- Reproducible evidence (commands, inputs, expected vs actual).
+- Mitigation recommendations, and whether each one needs a redeploy.
+- An explicit opinion on whether the deployed set is **fit for the intended
+  use** as described in the brief.
+
+**No Critical finding is not an approval.** C4, C5, C6 and the accepted risks
+must be judged against the governance model and the actual use; Mainnet needs
+its own authorization on top of the report.
+
 ## Honest note
 
 An audit is not a rubber stamp and its absence is not a formality. The

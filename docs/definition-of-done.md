@@ -162,5 +162,8 @@ content-addressed evidence.
 - [ ] Phase 2 complete (real content-addressed evidence)
 - [ ] TTL keeper deployed (T14 residual risk closed)
 - [ ] Admin key hardening (multisig/timelock — T8)
-- [ ] Independent audit of the four contracts
-- [ ] Explicit user authorization for production deployment
+- [ ] Independent audit of the four contracts, naming the four wasm SHA-256
+      values and giving an explicit fitness opinion
+      ([brief](audit/audit-brief.md))
+- [ ] Explicit user authorization, bound to the release tag and wasm hashes
+      ([template](audit/mainnet-authorization.template.md))

@@ -13,7 +13,8 @@ export default defineConfig({
     outDir: "dist",
     sourcemap: false,
   },
-  publicDir: path.resolve(__dirname, "../../design"),
+  // One source for the design system: the package that Tailwind already reads.
+  publicDir: path.resolve(__dirname, "../../packages/design"),
   test: {
     environment: "jsdom",
     globals: true,
