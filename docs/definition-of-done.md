@@ -12,16 +12,23 @@ Status legend: `[x]` proven · `[ ]` not yet true (claimed nowhere).
 
 - [x] `cargo fmt --all --check` passes
 - [x] `cargo clippy --all-targets -- -D warnings` passes
-- [x] `cargo test` — **56/56** contract tests pass
-- [x] `stellar contract build` — 4 wasm artifacts, sha256 recorded in
-      `deployments/testnet.json`
+- [x] `cargo test --workspace` — **56/56** contract tests pass (verified locally 2026-12-08)
+- [x] `stellar contract build` with the pinned toolchains (rustc 1.99.0 +
+      Stellar CLI 28.1.0) reproduces the 4 wasm sha256 recorded in
+      `deployments/testnet.json` byte for byte (verified locally 2026-12-08)
+- [x] `./scripts/verify-deployment.sh deployments/testnet.json` passes
+      (record ↔ artifact hashes)
 - [x] `./scripts/verify-deployment.sh deployments/testnet.json --live` passes
-      (record ↔ artifact hashes ↔ live on-chain interface)
+      (live on-chain interface)
 - [x] SDK: `pnpm --filter @brugulacivica/sdk test` — **69/69** offline tests
 - [x] Hermes: `pnpm --filter @brugulacivica/hermes test` — **49/49** tests
 - [x] SDK: `pnpm --filter @brugulacivica/sdk test:live` — **7/7** live testnet tests
-- [x] Dashboard: `pnpm --filter @brugulacivica/dashboard test` — **50/50** tests
+- [x] Dashboard: `pnpm --filter @brugulacivica/dashboard test` — **125/125** tests
 - [x] Dashboard: typecheck + production build pass
+- [x] Functions: `pnpm test:functions` — **21/21** tests
+- [ ] GitHub Actions green. **Blocked on 2026-12-08**: the account is locked for
+      a billing issue, so every job fails before a runner is assigned. The
+      workflow is sound and every step above was reproduced locally instead.
 - [x] `./scripts/ttl-keeper.sh` refreshes instance + wasm for all four contracts
 - [x] Every value the dashboard renders is either chain-backed or `DESCONOCIDO`
       (enforced by tests, not by review)
@@ -93,8 +100,15 @@ reworded, because there was no evidence behind it:
 
 - [x] Content hashes + CID anchored on-chain
 - [x] Evidence root + report/evidence hashes anchored
-- [ ] IPFS upload pipeline for real proposal documents (only placeholder CID now)
-- [ ] Provenance dashboard section for off-chain content re-derivation
+- [x] IPFS upload pipeline, first slice: Pinata-backed Netlify Function +
+      proposal composer, with the dashboard re-deriving title/description/
+      metadata hashes and reporting MISMATCH when they do not match. Tested
+      offline (21 function tests); **not** run end-to-end because `PINATA_JWT`
+      and the `pinFileToIPFS` permission are not available here.
+- [ ] Real IPFS publication verified: pin with production credentials, read
+      back through two gateways, compare the CID
+- [x] Provenance dashboard section for off-chain content re-derivation
+- [ ] Durable upload abuse controls (shared rate limit, provider quotas/alerts)
 
 ## Phase 3 — Hermes ✅ (deterministic, no AI)
 

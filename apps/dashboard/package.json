@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Br\u00fajula C\u00edvica \u2014 verificador p\u00fablico fail-closed sobre la red Stellar (RFC BRUJULA-CIVICA-ARCH-001)",
+  "description": "Br\u00fajula C\u00edvica — verificador p\u00fablico fail-closed sobre la red Stellar (RFC BRUJULA-CIVICA-ARCH-001)",
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
@@ -15,7 +15,7 @@
   "dependencies": {
     "@brugulacivica/sdk": "workspace:*",
     "@stellar/freighter-api": "^6.0.1",
-    "@stellar/stellar-sdk": "^17.2.1",
+    "@stellar/stellar-sdk": "^17.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
