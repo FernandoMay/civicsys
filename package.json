@@ -26,6 +26,7 @@
     "audit:admin": "node scripts/audit-admin.ts",
     "verify:onchain-wasm": "node --experimental-strip-types scripts/verify-onchain-wasm.ts",
     "verify:all": "./scripts/verify-all.sh",
+    "mainnet:preflight": "./scripts/mainnet-preflight.sh",
     "test:all": "pnpm test:contracts && pnpm test",
     "fund:neighbors": "node scripts/fund-testnet-neighbors.ts",
     "hermes": "node --experimental-strip-types scripts/hermes-run.ts",

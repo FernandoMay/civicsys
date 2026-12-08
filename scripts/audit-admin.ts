@@ -26,7 +26,13 @@ interface Record_ {
 }
 
 const record = JSON.parse(
-  readFileSync(new URL("../deployments/testnet.json", import.meta.url), "utf8"),
+  readFileSync(
+    new URL(
+      process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "../deployments/testnet.json",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
 ) as Record_;
 const network = process.env.BRUJULA_CIVICA_NETWORK ?? record.network;
 // Any existing account can be the simulation source; nothing is signed.
