@@ -81,3 +81,21 @@ Legend: `[x]` done and verified · `[~]` implemented, not accepted end-to-end ·
       prose.
 - [ ] Remove the duplicated design tokens (`design/` and `packages/design/`
       carry identical files; the dashboard reads the root one)
+
+## Contract review notes (no redeploy available here)
+
+Found while auditing the four contracts on 2026-12-08. None is exploitable by
+itself, and changing a contract invalidates the recorded wasm evidence until it
+is redeployed, so they are recorded rather than patched:
+
+- `BrujulaProposal.create` accepts an empty `content_cid` (only a maximum
+  length is checked). A proposal can then anchor hashes with nothing to retrieve.
+- `BrujulaVote.cast_public` accepts any `choice: u32`, so the tally can grow a
+  key per distinct value. Bounded by one ballot per voter, but the UI's option
+  set is not enforced on chain.
+- `BrujulaAccountability.anchor` is permissionless by design and does not check
+  that `proposal_id` exists or that a `report_hash` is new. Spam is rate-limited
+  only by transaction fees; the author is recorded.
+- `BrujulaVote.cast_commitment` has no auth and no eligibility check; this is
+  the disclosed `commitment_v1` limitation (membership claimed, not proven),
+  not a new finding.
