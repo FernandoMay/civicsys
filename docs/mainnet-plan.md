@@ -35,9 +35,10 @@ A green test suite does not close any row of this table.
 1. **Close Testnet acceptance.** M02/M04 (re-anchor valid content, real IPFS
    publication), then M05 (browser E2E with a funded wallet). Evidence is
    committed, not described.
-2. **Independent audit** of the four contracts. Fix findings; because
-   `BrujulaVote` stores the other addresses at construction, a contract change
-   is a set-wide redeploy on Testnet first.
+2. **Independent audit** of the four contracts. The brief is
+   `docs/audit/audit-brief.md` (scope, artifacts, reproduction, questions).
+   Fix findings; because `BrujulaVote` stores the other addresses at
+   construction, a contract change is a set-wide redeploy on Testnet first.
 3. **Freeze a release candidate.** Tag the commit, run
    `./scripts/verify-all.sh --live`, and keep the wasm artifacts and the
    deployment record together. The tag is the pin: any source or toolchain
