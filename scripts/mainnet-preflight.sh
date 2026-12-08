@@ -26,9 +26,28 @@ TAG="$(git describe --tags --exact-match 2>/dev/null || true)"
 if [ -n "$TAG" ]; then ok "HEAD is tagged $TAG"; else bad "HEAD is not an annotated release tag"; fi
 
 echo "-- attestations"
-for f in docs/audit/independent-audit.md docs/audit/mainnet-authorization.md; do
-  if [ -s "$f" ]; then ok "$f"; else bad "$f (named auditor, scope, date / named owner approval)"; fi
-done
+if [ -s docs/audit/independent-audit.md ]; then
+  ok "docs/audit/independent-audit.md"
+else
+  bad "docs/audit/independent-audit.md (named auditor, scope, date)"
+fi
+
+AUTH=docs/audit/mainnet-authorization.md
+if [ ! -s "$AUTH" ]; then
+  bad "$AUTH (copy the template; it must name the tag, the commit and every wasm hash)"
+else
+  ok "$AUTH"
+  HEAD_SHA="$(git rev-parse HEAD)"
+  if [ -n "$TAG" ] && grep -q "$TAG" "$AUTH"; then ok "authorization names tag $TAG"; else bad "authorization does not name the current tag"; fi
+  if grep -q "$HEAD_SHA" "$AUTH"; then ok "authorization names commit $HEAD_SHA"; else bad "authorization does not name the current commit"; fi
+  if command -v jq >/dev/null 2>&1; then
+    for sha in $(jq -r '.contracts[].wasm_sha256' deployments/testnet.json); do
+      grep -q "$sha" "$AUTH" || bad "authorization does not name wasm $sha"
+    done
+  else
+    bad "jq is required to check the wasm hashes the authorization must name"
+  fi
+fi
 
 echo "-- testnet release candidate evidence"
 if ./scripts/verify-deployment.sh deployments/testnet.json >/dev/null 2>&1; then

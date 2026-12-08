@@ -44,7 +44,9 @@ A green test suite does not close any row of this table.
    change is a new RC.
 4. **Decide governance.** Who holds the Mainnet signer keys, how many, where,
    and how a rotation is executed and monitored. The deployed Testnet set is
-   currently one key; Mainnet must not repeat that.
+   currently one key; Mainnet must not repeat that. The procedure, its
+   liveness consequences and the emergency cases are in
+   `docs/operations/key-custody-and-rotation.md`.
 5. **Write the authorization record.** `docs/audit/mainnet-authorization.md`
    names the owner, the approver, the RC tag and the date. A chat message is not
    an auditable authorization.
