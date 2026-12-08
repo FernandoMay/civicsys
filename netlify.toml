@@ -18,7 +18,9 @@
 #    (pnpm@9.15.0) — the method Netlify documents for pnpm.
 
 [build]
-  command = "pnpm install --frozen-lockfile && pnpm --filter @brugulacivica/dashboard... build"
+  # VITE_COMMIT_REF is what the footer shows as 'build <sha>'. It is injected
+  # here rather than written by hand, so it always names the commit Netlify built.
+  command = "VITE_COMMIT_REF=$COMMIT_REF pnpm install --frozen-lockfile && VITE_COMMIT_REF=$COMMIT_REF pnpm --filter @brugulacivica/dashboard... build"
   publish = "apps/dashboard/dist"
 
 [build.environment]

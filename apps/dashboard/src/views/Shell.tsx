@@ -189,6 +189,8 @@ function Ticker({ ledger }: { ledger: number | null }) {
 
 function Footer() {
   const base = `https://stellar.expert/explorer/${deployment.network}`;
+  // Injected by the Netlify build (`VITE_COMMIT_REF=$COMMIT_REF`). Absent locally.
+  const commitRef = import.meta.env.VITE_COMMIT_REF as string | undefined;
   return (
     <footer className="w-full bg-surface-container-low border-t border-surface-container-highest mt-space-xl">
       <div className="max-w-[1360px] mx-auto px-margin-sm lg:px-margin py-space-xl">
@@ -253,7 +255,22 @@ function Footer() {
           </div>
         </div>
         <div className="pt-space-md flex flex-col md:flex-row items-center justify-between gap-space-sm font-code-sm text-code-sm text-outline">
-          <span>BRÚJULA CÍVICA · INFRAESTRUCTURA VERIFICABLE EN TESTNET</span>
+          <span>
+            BRÚJULA CÍVICA · INFRAESTRUCTURA VERIFICABLE EN {deployment.network.toUpperCase()}
+            {commitRef && (
+              <>
+                {" · "}
+                <a
+                  className="hover:underline"
+                  href={`https://github.com/FernandoMay/civicsys/commit/${commitRef}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  build {commitRef.slice(0, 7)} ↗
+                </a>
+              </>
+            )}
+          </span>
           <span>DATO NO LEÍDO = {UNKNOWN}</span>
         </div>
       </div>

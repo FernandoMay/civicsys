@@ -251,8 +251,13 @@ describe("Proposals — fail-closed status", () => {
     expect(screen.getByText(/NO EXISTE/)).toBeInTheDocument();
   });
 
-  it("disables voting when the proposal is not open", () => {
+  it("keeps a closed proposal inspectable instead of offering a vote", () => {
     renderProposals({ rows: [row({ status: ok(2) })], nextId: ok(2n), loading: false, onOpen: () => {} });
+    expect(screen.getByRole("button", { name: /Inspeccionar en cadena/i })).toBeEnabled();
+  });
+
+  it("disables the action when the proposal record is not readable", () => {
+    renderProposals({ rows: [row({ status: ok(2), proposal: ok(null) })], nextId: ok(2n), loading: false, onOpen: () => {} });
     expect(screen.getByRole("button", { name: /Inspeccionar en cadena/i })).toBeDisabled();
   });
 
