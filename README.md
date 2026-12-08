@@ -76,20 +76,20 @@ either invalidates these wasm hashes and requires a re-deploy).
 
 ### End-to-end smoke test (credential → proposal → vote → tally → report)
 
-Latest run — proposal **#1** against the deployments above, exactly as recorded
-in `deployments/smoke-test.json`:
+The committed record is [`deployments/smoke-test.json`](deployments/smoke-test.json),
+and it is **not** independent evidence of a fresh run. It records proposal **#4**
+as `reused_existing`, a `null` transaction for every step that would have created
+something (issuance, proposal, vote, report anchor), and its single vote
+`attributed_to_admin: true` rather than to an eligible voter. The tally verdict
+was still produced by the real verifier, but the file cannot claim that this run
+proved the loop. It is kept as it is: an unflattering record is evidence, and
+rewriting it to look better would not be.
 
-| Step | Evidence |
-|---|---|
-| Issue credential | commitment `bad1553b…913ce2`, issuance tx [`253523e1…104d32`](https://stellar.expert/explorer/testnet/tx/253523e13fe89fcc57054588f627d67838858ec31a3e1b6a21bc018458104d32) |
-| Create proposal #1 (window OPEN) | tx [`74326087…d12edd`](https://stellar.expert/explorer/testnet/tx/7432608767b06a06a8b3948d5467c6ee889f5fb4bbbbe42e698133a544d12edd) |
-| Cast public vote (eligibility-gated) | tx [`1af3c997…8b8404`](https://stellar.expert/explorer/testnet/tx/1af3c997f2b34bc909f7776cb6432e593e7eb7de46e7da6c3e6cbfd7ba6b8404) |
-| Tally read back + verified | `total=1, counts={0:1}, public_v1` → **`verdict: verified` (6/6 checks)**, `vote_count: 1` written into the evidence file by the real verifier (`scripts/tally-verdict.mjs`) |
-| Anchor accountability report #1 | tx [`0363a7de…0657a81c`](https://stellar.expert/explorer/testnet/tx/0363a7de37b7ce3cf8d253b4239556df886b573d24a4005c7665b9001657a81c) |
-
-Reproduce the full loop: `./scripts/smoke-test.sh` (writes
-`deployments/smoke-test.json`; re-runs are idempotent — already-issued and
-already-cast steps are **proved by on-chain reads**, not by parsing error text).
+The loop itself is reproducible: `./scripts/smoke-test.sh` drives
+credential → proposal → vote → tally → report against the deployments above and
+rewrites that file. Re-runs are idempotent: already-issued and already-cast
+steps are **proved by on-chain reads**, not by parsing error text. Re-running it
+with the deployment keys is the open task, tracked in [`TODO.md`](TODO.md).
 
 ## Admin keys — N-of-N with a public, timelocked rotation
 
