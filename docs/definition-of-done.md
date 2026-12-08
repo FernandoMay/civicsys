@@ -20,7 +20,7 @@ Status legend: `[x]` proven · `[ ]` not yet true (claimed nowhere).
       (record ↔ artifact hashes)
 - [x] `./scripts/verify-deployment.sh deployments/testnet.json --live` passes
       (live on-chain interface)
-- [x] SDK: `pnpm --filter @brugulacivica/sdk test` — **69/69** offline tests
+- [x] SDK: `pnpm --filter @brugulacivica/sdk test` — **76/76** offline tests
 - [x] Hermes: `pnpm --filter @brugulacivica/hermes test` — **49/49** tests
 - [x] SDK: `pnpm --filter @brugulacivica/sdk test:live` — **7/7** live testnet tests
 - [x] Dashboard: `pnpm --filter @brugulacivica/dashboard test` — **125/125** tests

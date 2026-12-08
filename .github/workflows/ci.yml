@@ -143,6 +143,8 @@ jobs:
       - run: pnpm --filter @brugulacivica/sdk build
       - name: Verify deployment evidence live on-chain (contract answers)
         run: ./scripts/verify-deployment.sh deployments/testnet.json --live
+      - name: Verify the on-chain executable is the recorded wasm
+        run: node --experimental-strip-types scripts/verify-onchain-wasm.ts
       - name: SDK live reads (fail-closed behavior against real contracts)
         run: pnpm --filter @brugulacivica/sdk test:live
       - name: Neighbor funding evidence (Horizon, fail-closed)

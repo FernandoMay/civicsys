@@ -23,6 +23,7 @@
     "test:live": "pnpm --filter @brugulacivica/sdk test:live",
     "test:funding": "pnpm --filter @brugulacivica/sdk test:funding",
     "audit:proposals": "node scripts/audit-proposals.ts",
+    "verify:onchain-wasm": "node --experimental-strip-types scripts/verify-onchain-wasm.ts",
     "test:all": "pnpm test:contracts && pnpm test",
     "fund:neighbors": "node scripts/fund-testnet-neighbors.ts",
     "hermes": "node --experimental-strip-types scripts/hermes-run.ts",

@@ -24,7 +24,8 @@ toolchains the deployment record was built with, and record what cannot run.
 | wasm reproducibility | `sha256sum` vs `deployments/testnet.json` | **4/4 hashes identical** |
 | Deployment record | `./scripts/verify-deployment.sh deployments/testnet.json` | **PASSED** |
 | Live on-chain record | `./scripts/verify-deployment.sh deployments/testnet.json --live` | **PASSED** |
-| SDK offline | `pnpm --filter @brugulacivica/sdk test` | **69/69** |
+| On-chain wasm | `node scripts/verify-onchain-wasm.ts` | **4/4**: local artifact == record == executable stored on chain |
+| SDK offline | `pnpm --filter @brugulacivica/sdk test` | **76/76** |
 | SDK live | `pnpm --filter @brugulacivica/sdk test:live` | **7/7** |
 | SDK funding | `pnpm --filter @brugulacivica/sdk test:funding` | **2/2** |
 | Hermes | `pnpm --filter @brugulacivica/hermes test` | **49/49** |

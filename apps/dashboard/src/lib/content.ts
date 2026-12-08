@@ -11,7 +11,7 @@
  * ones anchored in Soroban. Anything else is MISMATCH or UNKNOWN.
  */
 
-import { sha256Utf8, type ProposalView } from "@brugulacivica/sdk";
+import { isValidCid, sha256Utf8, type ProposalView } from "@brugulacivica/sdk";
 
 export type ContentVerdict =
   | { status: "loading" }
@@ -28,10 +28,6 @@ const GATEWAYS = [
 /** Same ceiling the pinning function enforces, so a viewer cannot be fed more. */
 const MAX_CONTENT_BYTES = 64 * 1024;
 const GATEWAY_TIMEOUT_MS = 12_000;
-
-function validCid(cid: string): boolean {
-  return /^b[a-z2-7]{20,}$/.test(cid) || /^Qm[1-9A-HJ-NP-Za-km-z]{44}$/.test(cid);
-}
 
 /** Shape the pinned object must have, and that the composer produces. */
 interface ProposalContentV1 {
@@ -52,7 +48,7 @@ const SCHEMA = "brujula-civica/proposal-content@1";
 export async function verifyProposalContent(
   proposal: Pick<ProposalView, "content_cid" | "title_hash" | "description_hash" | "metadata_hash">,
 ): Promise<ContentVerdict> {
-  if (!validCid(proposal.content_cid)) {
+  if (!isValidCid(proposal.content_cid)) {
     return { status: "unknown", reason: "El CID anclado no tiene un formato reconocible." };
   }
 

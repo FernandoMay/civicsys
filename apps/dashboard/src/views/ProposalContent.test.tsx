@@ -6,6 +6,9 @@ import type { ProposalView } from "../lib/chain.js";
 
 vi.mock("@brugulacivica/sdk", () => ({
   sha256Utf8: vi.fn(async () => "f".repeat(64)),
+  // Same shape rule the real SDK applies; the test only needs "is this a CID".
+  isValidCid: (cid: string) =>
+    /^b[a-z2-7]{20,}$/.test(cid) || /^Qm[1-9A-HJ-NP-Za-km-z]{44}$/.test(cid),
 }));
 
 const proposal: ProposalView = {

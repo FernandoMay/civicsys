@@ -66,9 +66,14 @@ Options, in the order this document recommends them:
 ## What is implemented now
 
 - `pnpm audit:proposals` reuses the dashboard verifier to check every live
-  proposal against its CID and reports MISMATCH/UNKNOWN per proposal.
-- The proposal metadata convention above is not yet emitted by the composer;
-  that is the next small change.
+  proposal against its CID and reports MISMATCH/UNKNOWN per proposal. When a
+  proposal verifies, it also parses the evidence list and checks every
+  referenced object's sha256 (`packages/sdk/src/evidence.ts`, 7 tests).
+- `pnpm verify:onchain-wasm` compares the local artifact, the committed record
+  and the executable actually stored on chain. All four contracts match.
+- The dashboard composer accepts the metadata document in a text field, so an
+  operator can paste the evidence list today; it is not generated
+  automatically yet.
 - No report CID exists anywhere yet; option 1 needs a redeploy and is blocked on
   deployment keys.
 
