@@ -23,6 +23,7 @@
     "test:live": "pnpm --filter @brugulacivica/sdk test:live",
     "test:funding": "pnpm --filter @brugulacivica/sdk test:funding",
     "audit:proposals": "node scripts/audit-proposals.ts",
+    "audit:admin": "node scripts/audit-admin.ts",
     "verify:onchain-wasm": "node --experimental-strip-types scripts/verify-onchain-wasm.ts",
     "verify:all": "./scripts/verify-all.sh",
     "test:all": "pnpm test:contracts && pnpm test",

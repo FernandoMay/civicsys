@@ -43,11 +43,12 @@ Legend: `[x]` done and verified · `[~]` implemented, not accepted end-to-end ·
       current per-instance upload limit is not a durable distributed abuse
       control.
 - [~] **Per-record TTL refresh (T14).** Instance + wasm are refreshed by
-      `scripts/ttl-keeper.sh`. Individual records rely on extend-on-write
-      because the public testnet RPC exposes no `extendFootprintTtl` and the
-      CLI accepts only symbol or raw-XDR keys, not the composite `DataKey::*`
-      keys used here. Closing it needs direct RPC access or a contract-level
-      refresh entrypoint.
+      `scripts/ttl-keeper.sh`. Individual records rely on extend-on-write.
+      The pinned CLI does accept composite keys as raw XDR (`--key-xdr`) and
+      has `contract restore`, so the blocker is not the key shape: Soroban has
+      no key iteration, so a keeper needs an index of live keys and a funded
+      signer, and the extend/restore path has not been executed.
+      `docs/governance-and-persistence-review.md` records the analysis.
 
 ## Open
 

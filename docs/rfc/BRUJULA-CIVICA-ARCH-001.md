@@ -286,7 +286,7 @@ Rules:
 | Proposal content swap | off-chain storage | CID + content hash on-chain |
 | Report fabrication | Hermes | evidence hash anchored; sources stored with hashes |
 | Fake deployment claims | ops | deployments/*.json evidence + source hash, CI-verified |
-| Admin key compromise | contracts | single admin per contract, `set_admin` evented; multi-sig/timelock = Phase 3+ |
+| Admin key compromise | contracts | N-of-N signer set: every privileged call requires all signers; rotations are public, delayed 24h and cancellable (T8). The deployed set is currently 1-of-1 — see `docs/governance-and-persistence-review.md`. Multi-party custody and a tested rotation runbook are still required. |
 | Front-running / censoring | network | public mempool: votes are txs; censored txs retryable by voter |
 | TTL expiry of records | ops | extend-on-write + keeper (§2) |
 

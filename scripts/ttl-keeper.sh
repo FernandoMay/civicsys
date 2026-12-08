@@ -18,12 +18,12 @@ set -euo pipefail
 # SCOPE, stated honestly:
 #   - instance + wasm: refreshed here, for all four contracts.
 #   - individual records (credentials, proposals, tallies, roots): NOT refreshed
-#     here. The public testnet RPC exposes no `extendFootprintTtl` and
-#     `stellar contract extend` only accepts symbol or raw-XDR keys, not the
-#     composite `DataKey::{Credential(Address), Proposal(u64), ...}` keys this
-#     codebase uses. Those records are protected by extend-on-write plus this
-#     documented residual risk. Closing it needs a keeper with direct RPC access
-#     or a contract-level refresh entrypoint (Phase 3+ work).
+#     here. The pinned CLI CAN express a composite key as raw XDR
+#     (`--key-xdr`) and can restore evicted entries, but Soroban has no key
+#     iteration: a keeper needs an index of live keys (for example from the
+#     contracts' events) and a funded signer, and neither exists here. Those
+#     records are protected by extend-on-write plus this documented residual
+#     risk. See docs/governance-and-persistence-review.md.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
