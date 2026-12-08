@@ -226,7 +226,7 @@ function ProposalCard({ row, onOpen }: { row: ProposalRow; onOpen: (id: bigint) 
         <button
           type="button"
           onClick={() => onOpen(row.id)}
-          disabled={!isOpen && proposal.status === "ok" && proposal.value !== null}
+          disabled={!isOpen || proposal.status !== "ok" || proposal.value === null}
           className="w-full py-space-sm bg-primary text-on-primary font-body-md font-semibold hover:bg-primary-container transition-colors flex items-center justify-center gap-space-xs disabled:opacity-40"
         >
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
