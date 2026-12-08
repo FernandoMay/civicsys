@@ -24,6 +24,7 @@
     "test:funding": "pnpm --filter @brugulacivica/sdk test:funding",
     "audit:proposals": "node scripts/audit-proposals.ts",
     "audit:admin": "node scripts/audit-admin.ts",
+    "ttl:key": "node scripts/ttl-key.ts",
     "verify:onchain-wasm": "node --experimental-strip-types scripts/verify-onchain-wasm.ts",
     "verify:all": "./scripts/verify-all.sh",
     "mainnet:preflight": "./scripts/mainnet-preflight.sh",

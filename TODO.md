@@ -48,6 +48,9 @@ Legend: `[x]` done and verified · `[~]` implemented, not accepted end-to-end ·
       has `contract restore`, so the blocker is not the key shape: Soroban has
       no key iteration, so a keeper needs an index of live keys and a funded
       signer, and the extend/restore path has not been executed.
+      `pnpm ttl:key` builds and checks the key XDR against live entries
+      (Proposal/Report/Tally resolve); the public RPC reports no TTL value, so
+      closure needs an executed extend plus a value read-back.
       `docs/governance-and-persistence-review.md` records the analysis.
 
 ## Open

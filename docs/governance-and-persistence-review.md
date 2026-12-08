@@ -99,6 +99,36 @@ availability/operability risk with a recovery path, not automatic permanent
 loss - but the retention window is a network property that has not been measured
 here, so it must not be treated as an indefinite backup.
 
+### What was proven on 2026-12-08
+
+`scripts/ttl-key.ts` builds the LedgerKey XDR for a composite `DataKey` and asks
+the network for it. Against the deployed contracts:
+
+- `Proposal(1)`, `Report(1)` and `Tally(1)` were all **FOUND**, each with its
+  stored value hashed. The composite-key encoding works, so the keeper note's
+  claim that the CLI cannot express these keys is wrong on the encoding.
+- The public RPC reports `liveUntilLedgerSeq = 0` for those live entries, so the
+  TTL cannot be read from this endpoint. That is precisely why an extension has
+  to be proven by an executed transaction plus a value read-back, never by a
+  command's exit code.
+- `stellar contract restore` needs an evicted entry, which cannot be produced on
+  demand. Restoration stays **untested**, and a successful restore must not be
+  confused with recovering the original value.
+
+### Controlled lifecycle test (to run with a funded signer)
+
+1. Choose a record and read its value through the contract (for example
+   `get_credential`), then hash it.
+2. Build the key: `pnpm ttl:key proposal Proposal 1 --check` must print FOUND and
+   the same value hash.
+3. Extend it: `stellar contract extend --id <contract> --key-xdr '<key>' \
+   --ledgers-to-extend 1000000 --source-account <SIGNER> --network testnet`.
+4. Read the record again. The value must be **identical**, not merely present.
+   A command that returns zero proves nothing about the stored value.
+5. Only if an entry is ever evicted: `stellar contract restore --key-xdr '<key>'
+   --durability persistent ...`, then read and compare with the pre-eviction
+   hash. A restored entry with a different value is a failure.
+
 ### Recommendation
 
 - Build the enumerator first (event-consumer index of `DataKey`s), then a
