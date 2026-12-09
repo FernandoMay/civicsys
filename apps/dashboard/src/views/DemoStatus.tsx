@@ -35,7 +35,8 @@ type Props = {
   /** How many of the read proposals carry retrievable content. */
   verifiableProposals: number;
   /** How many the chain records but whose content cannot be shown. */
-  unverifiableProposals: number;
+  mismatchProposals: number;
+  unknownProposals: number;
 };
 
 const STATE_STYLE = {
@@ -49,7 +50,8 @@ export default function DemoStatus({
   reportCount,
   ledger,
   verifiableProposals,
-  unverifiableProposals,
+  mismatchProposals,
+  unknownProposals,
 }: Props) {
   const publishCapability = usePublishCapability();
   const chain: DemoDependency =
@@ -123,14 +125,18 @@ export default function DemoStatus({
       ? {
           capability: "Leer el contenido de las iniciativas",
           state: "verifiable",
-          reason: `${verifiableProposals} iniciativa(s) se recuperan por su CID y sus hashes coinciden con los anclados en Stellar.`,
+          reason:
+            `${verifiableProposals} iniciativa(s) se recuperan por su CID y sus hashes coinciden con los anclados en Stellar.` +
+            (mismatchProposals + unknownProposals > 0
+              ? ` El resto no está verificado: ${mismatchProposals} con integridad fallida y ${unknownProposals} no comprobables.`
+              : ""),
         }
       : {
           capability: "Leer el contenido de las iniciativas",
           state: "unavailable",
           reason:
-            unverifiableProposals > 0
-              ? `Las ${unverifiableProposals} iniciativas registradas anclan un CID cuyo objeto no es proposal-content@1, así que el detalle muestra MISMATCH. La cadena guarda los hashes, no el texto.`
+            mismatchProposals + unknownProposals > 0
+              ? `${mismatchProposals} iniciativas con integridad fallida (MISMATCH) y ${unknownProposals} no comprobables (pasarela caída o estructura no soportada). No comprobable no es lo mismo que incorrecto. La cadena guarda los hashes, no el texto.`
               : "Todavía no hay iniciativas registradas cuyo contenido se pueda recuperar.",
         };
 

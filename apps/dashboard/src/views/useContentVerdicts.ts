@@ -5,11 +5,12 @@ import { verifyProposalContent, type ContentVerdict } from "../lib/content.js";
 
 type Counts = {
   verified: number;
-  unverifiable: number;
+  mismatch: number;
+  unknown: number;
   pending: number;
 };
 
-const EMPTY: Counts = { verified: 0, unverifiable: 0, pending: 0 };
+const EMPTY: Counts = { verified: 0, mismatch: 0, unknown: 0, pending: 0 };
 
 /**
  * Counts how many of the listed proposals have content a reader can actually
@@ -40,7 +41,7 @@ export function useContentVerdicts(rows: ProposalRow[]): Counts {
     }
 
     let cancelled = false;
-    setCounts({ verified: 0, unverifiable: 0, pending: candidates.length });
+    setCounts({ verified: 0, mismatch: 0, unknown: 0, pending: candidates.length });
 
     void (async () => {
       for (const proposal of candidates) {
@@ -48,7 +49,8 @@ export function useContentVerdicts(rows: ProposalRow[]): Counts {
         if (cancelled || mine !== runId.current) return;
         setCounts((prev) => ({
           verified: prev.verified + (verdict.status === "verified" ? 1 : 0),
-          unverifiable: prev.unverifiable + (verdict.status === "verified" ? 0 : 1),
+          mismatch: prev.mismatch + (verdict.status === "mismatch" ? 1 : 0),
+          unknown: prev.unknown + (verdict.status === "unknown" ? 1 : 0),
           pending: Math.max(0, prev.pending - 1),
         }));
       }

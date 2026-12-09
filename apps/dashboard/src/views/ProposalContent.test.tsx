@@ -5,10 +5,18 @@ import ProposalContent from "./ProposalContent.js";
 import type { ProposalView } from "../lib/chain.js";
 
 vi.mock("@brugulacivica/sdk", () => ({
+  CODEC_RAW: 0x55,
+  CODEC_DAG_PB: 0x70,
   sha256Utf8: vi.fn(async () => "f".repeat(64)),
-  // Same shape rule the real SDK applies; the test only needs "is this a CID".
-  isValidCid: (cid: string) =>
-    /^b[a-z2-7]{20,}$/.test(cid) || /^Qm[1-9A-HJ-NP-Za-km-z]{44}$/.test(cid),
+  decodeCid: (cid: string) => {
+    if (!cid.startsWith("b")) throw new Error("CID inválido");
+    return { version: 1, codec: 0x55, multihash: { code: 0x12, digest: new Uint8Array(32) } };
+  },
+  verifyCidContent: async (_cid: string, fetchBlock: (cid: string) => Promise<Uint8Array | null>) => {
+    const bytes = await fetchBlock(_cid);
+    if (bytes === null) throw new Error("block unavailable from every source");
+    return bytes;
+  },
 }));
 
 const proposal: ProposalView = {
@@ -29,28 +37,31 @@ const proposal: ProposalView = {
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("ProposalContent — off-chain integrity", () => {
-  it("fails closed when the CID format is not recognized", async () => {
+describe("ProposalContent — CID-backed evidence", () => {
+  it("does not fetch when the anchored CID cannot be parsed", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
     render(<ProposalContent proposal={{ ...proposal, content_cid: "not-a-cid" }} />);
-    expect(await screen.findByText("[UNKNOWN] Contenido no verificable")).toBeInTheDocument();
-    expect(screen.getByText(/formato reconocible/)).toBeInTheDocument();
+    expect(await screen.findByText("[UNKNOWN] Evidencia no verificable")).toBeInTheDocument();
+    expect(screen.getByText(/CID inválido/)).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("does not render retrieved content as verified when hashes differ", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify({
+  it("does not render content as verified when the anchored field hashes differ", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({
         schema: "brujula-civica/proposal-content@1",
         title: "Contenido manipulado",
         description: "Texto no comprometido",
         metadata: "{}",
         created_at: "2026-10-11T00:00:00.000Z",
-      }),
-    });
+      }), { status: 200 }),
+    );
     vi.stubGlobal("fetch", fetchMock);
     render(<ProposalContent proposal={proposal} />);
-    expect(await screen.findByText("[MISMATCH] Integridad no demostrada")).toBeInTheDocument();
+    expect(await screen.findByText("[MISMATCH] Evidencia no válida")).toBeInTheDocument();
+    expect(screen.getByText("CID válido; hashes de cadena no coinciden")).toBeInTheDocument();
+    expect(screen.getByText("Esquema válido")).toBeInTheDocument();
     expect(screen.queryByText("Contenido manipulado")).toBeNull();
   });
 });

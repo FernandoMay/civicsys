@@ -193,7 +193,8 @@ export default function App() {
             reportCount={stats?.anchoredReports ?? null}
             ledger={ledger}
             verifiableProposals={contentVerdicts.verified}
-            unverifiableProposals={contentVerdicts.unverifiable}
+            mismatchProposals={contentVerdicts.mismatch}
+            unknownProposals={contentVerdicts.unknown}
           />
         </>
       )}
