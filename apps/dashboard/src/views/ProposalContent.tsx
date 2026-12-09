@@ -17,8 +17,10 @@ function VerificationDimensions({ verdict }: { verdict: SettledVerdict }) {
     verdict.integrity === "verified"
       ? "Verificada contra CID"
       : verdict.integrity === "failed"
-        ? "Fallida"
-        : "No comprobada";
+        ? "Fallida: CID no coincide"
+        : verdict.integrity === "chain-mismatch"
+          ? "CID válido; hashes de cadena no coinciden"
+          : "No comprobada";
   const semantic =
     verdict.semantic === "valid"
       ? "Esquema y hashes válidos"
