@@ -427,6 +427,18 @@ fn membership_root_is_admin_only() {
 }
 
 #[test]
+fn verifier_address_can_only_be_configured_once() {
+    let f = fixture();
+    let c = vote_client(&f);
+    let replacement = f.env.register(MockZkVerifier, ());
+    assert_contract_err(
+        c.try_set_zk_verifier(&replacement),
+        Error::ZkVerifierAlreadyConfigured,
+    );
+    assert_eq!(c.zk_verifier_contract(), Some(f.verifier));
+}
+
+#[test]
 fn wiring_getters_expose_cross_contract_addresses() {
     let f = fixture();
     let c = vote_client(&f);
