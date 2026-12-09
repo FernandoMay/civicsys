@@ -23,7 +23,7 @@ function VerificationDimensions({ verdict }: { verdict: SettledVerdict }) {
           : "No comprobada";
   const semantic =
     verdict.semantic === "valid"
-      ? "Esquema y hashes válidos"
+      ? "Esquema válido"
       : verdict.semantic === "invalid"
         ? "Inválido"
         : "No comprobada";
