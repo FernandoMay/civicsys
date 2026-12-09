@@ -30,6 +30,18 @@ pub trait ProposalInterface {
     fn is_open(env: Env, id: u64) -> bool;
 }
 
+/// Minimal interface of the immutable Groth16 verifier.
+#[contractclient(name = "ZkVerifierClient")]
+pub trait ZkVerifierInterface {
+    fn verify_proof(
+        env: Env,
+        proof_a: BytesN<64>,
+        proof_b: BytesN<128>,
+        proof_c: BytesN<64>,
+        public_inputs: soroban_sdk::Vec<BytesN<32>>,
+    ) -> bool;
+}
+
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[repr(u32)]
@@ -49,6 +61,8 @@ pub enum Error {
     NoPendingRotation = 11,
     /// Rotation scheduled but the delay has not elapsed yet.
     RotationNotReady = 12,
+    InvalidChoice = 13,
+    InvalidProof = 14,
 }
 
 /// Delay before a scheduled admin rotation takes effect (seconds).
@@ -66,8 +80,8 @@ pub struct Tally {
     pub counts: Map<u32, u64>,
     pub public_votes: u64,
     pub commitment_votes: u64,
-    /// Strongest verification mode present in this tally:
-    /// `public_v1` → `commitment_v1` on first commitment ballot. Never `zk_*`.
+    pub zk_votes: u64,
+    /// Exact mode when homogeneous; mixed_v1 when more than one mode is present.
     pub verification_mode: Symbol,
 }
 
@@ -106,6 +120,14 @@ pub struct VoteCastCommitment {
 }
 
 #[contractevent]
+pub struct VoteCastZk {
+    #[topic]
+    pub proposal_id: u64,
+    pub nullifier: BytesN<32>,
+    pub choice: u32,
+}
+
+#[contractevent]
 pub struct AdminChanged {
     #[topic]
     pub new_admin: Address,
@@ -128,6 +150,7 @@ pub struct Contract;
 
 const KEY_SIGNERS: soroban_sdk::Symbol = symbol_short!("signers");
 const KEY_PENDING: soroban_sdk::Symbol = symbol_short!("pend_rot");
+const KEY_VERIFIER: soroban_sdk::Symbol = symbol_short!("verifier");
 
 /// Read the current signer set. Empty means the constructor never ran.
 fn signers(env: &Env) -> soroban_sdk::Vec<Address> {
@@ -199,8 +222,31 @@ fn get_or_create_tally(env: &Env, proposal_id: u64) -> Tally {
             counts: Map::new(env),
             public_votes: 0,
             commitment_votes: 0,
+            zk_votes: 0,
             verification_mode: Symbol::new(env, "public_v1"),
         })
+}
+
+fn update_verification_mode(env: &Env, tally: &mut Tally) {
+    let modes = (tally.public_votes > 0) as u32
+        + (tally.commitment_votes > 0) as u32
+        + (tally.zk_votes > 0) as u32;
+    let mode = if modes > 1 {
+        "mixed_v1"
+    } else if tally.zk_votes > 0 {
+        "zk_v1"
+    } else if tally.commitment_votes > 0 {
+        "commitment_v1"
+    } else {
+        "public_v1"
+    };
+    tally.verification_mode = Symbol::new(env, mode);
+}
+
+fn field_from_u64(env: &Env, value: u64) -> BytesN<32> {
+    let mut bytes = [0u8; 32];
+    bytes[24..].copy_from_slice(&value.to_be_bytes());
+    BytesN::from_array(env, &bytes)
 }
 
 fn save_tally(env: &Env, t: &Tally) {
@@ -231,7 +277,13 @@ fn require_open(env: &Env, proposal_id: u64) {
 
 #[contractimpl]
 impl Contract {
-    pub fn __constructor(env: Env, admin: Address, identity: Address, proposal: Address) {
+    pub fn __constructor(
+        env: Env,
+        admin: Address,
+        identity: Address,
+        proposal: Address,
+        zk_verifier: Address,
+    ) {
         // Bootstrap: a single signer. Widen with `set_signers`, which requires
         // the current signers, so control is never narrowed silently.
         let mut set = soroban_sdk::Vec::new(&env);
@@ -245,12 +297,16 @@ impl Contract {
         env.storage()
             .instance()
             .set(&symbol_short!("proposal"), &proposal);
+        env.storage().instance().set(&KEY_VERIFIER, &zk_verifier);
         touch_admin(&env);
     }
 
     /// Public ballot: wallet-addressed, one per (proposal, voter).
     /// Requires an ACTIVE, eligible credential in BrujulaIdentity. [voter]
     pub fn cast_public(env: Env, proposal_id: u64, voter: Address, choice: u32) -> Tally {
+        if choice > 2 {
+            panic_with_error!(&env, Error::InvalidChoice);
+        }
         voter.require_auth();
         require_open(&env, proposal_id);
 
@@ -270,6 +326,7 @@ impl Contract {
         let mut t = get_or_create_tally(&env, proposal_id);
         t.total += 1;
         t.public_votes += 1;
+        update_verification_mode(&env, &mut t);
         let choice_count = t.counts.get(choice).unwrap_or(0);
         t.counts.set(choice, choice_count + 1);
         save_tally(&env, &t);
@@ -306,6 +363,9 @@ impl Contract {
         membership_root: BytesN<32>,
         verifier_digest: BytesN<32>,
     ) -> Tally {
+        if choice > 2 {
+            panic_with_error!(&env, Error::InvalidChoice);
+        }
         require_open(&env, proposal_id);
 
         let root_key = DataKey::Root(proposal_id);
@@ -329,7 +389,7 @@ impl Contract {
         let mut t = get_or_create_tally(&env, proposal_id);
         t.total += 1;
         t.commitment_votes += 1;
-        t.verification_mode = Symbol::new(&env, "commitment_v1");
+        update_verification_mode(&env, &mut t);
         let choice_count = t.counts.get(choice).unwrap_or(0);
         t.counts.set(choice, choice_count + 1);
         save_tally(&env, &t);
@@ -339,6 +399,73 @@ impl Contract {
             nullifier,
             commitment,
             verifier_digest,
+            choice,
+        }
+        .publish(&env);
+        t
+    }
+
+    /// Submit a permissionless Groth16 ballot. The contract constructs the
+    /// public inputs from on-chain state; callers cannot substitute a root or
+    /// proposal id inside the proof statement.
+    pub fn cast_zk(
+        env: Env,
+        proposal_id: u64,
+        choice: u32,
+        nullifier: BytesN<32>,
+        proof_a: BytesN<64>,
+        proof_b: BytesN<128>,
+        proof_c: BytesN<64>,
+    ) -> Tally {
+        if choice > 2 {
+            panic_with_error!(&env, Error::InvalidChoice);
+        }
+        require_open(&env, proposal_id);
+
+        let root_key = DataKey::Root(proposal_id);
+        let root: BytesN<32> = env
+            .storage()
+            .persistent()
+            .get(&root_key)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::RootNotSet));
+
+        let nullifier_key = DataKey::Nullifier(proposal_id, nullifier.clone());
+        if env.storage().persistent().has(&nullifier_key) {
+            panic_with_error!(&env, Error::NullifierUsed);
+        }
+
+        let verifier_addr: Address = env
+            .storage()
+            .instance()
+            .get(&KEY_VERIFIER)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::NotAdmin));
+        let verifier = ZkVerifierClient::new(&env, &verifier_addr);
+
+        let mut public_inputs = soroban_sdk::Vec::new(&env);
+        public_inputs.push_back(field_from_u64(&env, proposal_id));
+        public_inputs.push_back(root);
+        public_inputs.push_back(field_from_u64(&env, choice as u64));
+        public_inputs.push_back(nullifier.clone());
+
+        if !verifier.verify_proof(&proof_a, &proof_b, &proof_c, &public_inputs) {
+            panic_with_error!(&env, Error::InvalidProof);
+        }
+
+        // Persist the nullifier only after successful proof verification.
+        env.storage().persistent().set(&nullifier_key, &true);
+        bump(&env, &nullifier_key);
+
+        let mut t = get_or_create_tally(&env, proposal_id);
+        t.total += 1;
+        t.zk_votes += 1;
+        update_verification_mode(&env, &mut t);
+        let choice_count = t.counts.get(choice).unwrap_or(0);
+        t.counts.set(choice, choice_count + 1);
+        save_tally(&env, &t);
+
+        VoteCastZk {
+            proposal_id,
+            nullifier,
             choice,
         }
         .publish(&env);
@@ -428,6 +555,13 @@ impl Contract {
 
     pub fn proposal_contract(env: Env) -> Address {
         instance_get_address(&env, symbol_short!("proposal"))
+    }
+
+    pub fn zk_verifier_contract(env: Env) -> Address {
+        env.storage()
+            .instance()
+            .get(&KEY_VERIFIER)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::NotAdmin))
     }
 
     pub fn get_tally(env: Env, proposal_id: u64) -> Option<Tally> {
