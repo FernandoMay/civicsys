@@ -7,9 +7,9 @@ use brujula_identity::{
 use brujula_proposal::Contract as ProposalContract;
 use brujula_proposal::ContractClient as ProposalContractClient;
 use soroban_sdk::{
-    symbol_short,
+    contract, contractimpl, symbol_short,
     testutils::{Address as _, Ledger as _},
-    Address, BytesN, ConversionError, Env, InvokeError, String,
+    Address, BytesN, ConversionError, Env, InvokeError, String, Vec,
 };
 
 /// `try_*` on a non-Result entrypoint returns
@@ -27,6 +27,24 @@ fn assert_contract_err<T>(
     }
 }
 
+#[contract]
+pub struct MockZkVerifier;
+
+#[contractimpl]
+impl MockZkVerifier {
+    pub fn verify_proof(
+        _env: Env,
+        proof_a: BytesN<64>,
+        _proof_b: BytesN<128>,
+        _proof_c: BytesN<64>,
+        public_inputs: Vec<BytesN<32>>,
+    ) -> bool {
+        // Test double only. The dedicated verifier crate tests the real
+        // BN254 pairing equation with an independently generated fixture.
+        proof_a.to_array()[0] == 0x42 && public_inputs.len() == 4
+    }
+}
+
 const HOUR: u64 = 3_600;
 const T0: u64 = 1_000_000;
 
@@ -41,6 +59,7 @@ struct Fixture {
     voter2: Address,
     identity: Address,
     proposal: Address,
+    verifier: Address,
     vote: Address,
     proposal_id: u64,
 }
@@ -78,9 +97,15 @@ fn fixture() -> Fixture {
         &(T0 + 10 * HOUR),
     );
 
+    let verifier_id = env.register(MockZkVerifier, ());
     let vote_id = env.register(
         Contract,
-        (admin.clone(), identity_id.clone(), proposal_id_addr.clone()),
+        (
+            admin.clone(),
+            identity_id.clone(),
+            proposal_id_addr.clone(),
+            verifier_id.clone(),
+        ),
     );
 
     Fixture {
@@ -90,6 +115,7 @@ fn fixture() -> Fixture {
         voter2,
         identity: identity_id,
         proposal: proposal_id_addr,
+        verifier: verifier_id,
         vote: vote_id,
         proposal_id,
     }
@@ -296,8 +322,100 @@ fn mixed_modes_tally_together() {
     assert_eq!(t.public_votes, 1);
     assert_eq!(t.commitment_votes, 1);
     assert_eq!(t.counts.get(0).unwrap(), 2);
-    // mode escalates only to commitment_v1 — never beyond what is proven
-    assert_eq!(t.verification_mode, Symbol::new(&f.env, "commitment_v1"));
+    // A tally with more than one ballot mode is explicitly mixed.
+    assert_eq!(t.verification_mode, Symbol::new(&f.env, "mixed_v1"));
+}
+
+#[test]
+fn zk_ballot_verifies_before_recording_nullifier_and_tally() {
+    let f = fixture();
+    open_window(&f);
+    let c = vote_client(&f);
+    let root = b(&f.env, 0x02);
+    let nullifier = b(&f.env, 0x03);
+    c.set_membership_root(&f.proposal_id, &root);
+
+    let proof_a = BytesN::from_array(&f.env, &[0x42; 64]);
+    let proof_b = BytesN::from_array(&f.env, &[0x11; 128]);
+    let proof_c = BytesN::from_array(&f.env, &[0x22; 64]);
+
+    let t = c.cast_zk(
+        &f.proposal_id,
+        &1,
+        &nullifier,
+        &proof_a,
+        &proof_b,
+        &proof_c,
+    );
+    assert_eq!(t.total, 1);
+    assert_eq!(t.zk_votes, 1);
+    assert_eq!(t.public_votes, 0);
+    assert_eq!(t.commitment_votes, 0);
+    assert_eq!(t.verification_mode, Symbol::new(&f.env, "zk_v1"));
+    assert_eq!(t.counts.get(1).unwrap(), 1);
+    assert!(c.nullifier_seen(&f.proposal_id, &nullifier));
+}
+
+#[test]
+fn zk_ballot_rejects_invalid_proof_without_recording_nullifier() {
+    let f = fixture();
+    open_window(&f);
+    let c = vote_client(&f);
+    c.set_membership_root(&f.proposal_id, &b(&f.env, 0x02));
+
+    let nullifier = b(&f.env, 0x03);
+    let invalid_a = BytesN::from_array(&f.env, &[0x00; 64]);
+    let proof_b = BytesN::from_array(&f.env, &[0x11; 128]);
+    let proof_c = BytesN::from_array(&f.env, &[0x22; 64]);
+
+    assert_contract_err(
+        c.try_cast_zk(
+            &f.proposal_id,
+            &1,
+            &nullifier,
+            &invalid_a,
+            &proof_b,
+            &proof_c,
+        ),
+        Error::InvalidProof,
+    );
+    assert!(!c.nullifier_seen(&f.proposal_id, &nullifier));
+    assert_eq!(c.get_tally(&f.proposal_id), None);
+}
+
+#[test]
+fn zk_ballot_rejects_reused_nullifier() {
+    let f = fixture();
+    open_window(&f);
+    let c = vote_client(&f);
+    c.set_membership_root(&f.proposal_id, &b(&f.env, 0x02));
+
+    let nullifier = b(&f.env, 0x03);
+    let proof_a = BytesN::from_array(&f.env, &[0x42; 64]);
+    let proof_b = BytesN::from_array(&f.env, &[0x11; 128]);
+    let proof_c = BytesN::from_array(&f.env, &[0x22; 64]);
+
+    c.cast_zk(&f.proposal_id, &1, &nullifier, &proof_a, &proof_b, &proof_c);
+    assert_contract_err(
+        c.try_cast_zk(&f.proposal_id, &2, &nullifier, &proof_a, &proof_b, &proof_c),
+        Error::NullifierUsed,
+    );
+}
+
+#[test]
+fn zk_ballot_rejects_choice_outside_the_ballot() {
+    let f = fixture();
+    open_window(&f);
+    let c = vote_client(&f);
+    c.set_membership_root(&f.proposal_id, &b(&f.env, 0x02));
+
+    let proof_a = BytesN::from_array(&f.env, &[0x42; 64]);
+    let proof_b = BytesN::from_array(&f.env, &[0x11; 128]);
+    let proof_c = BytesN::from_array(&f.env, &[0x22; 64]);
+    assert_contract_err(
+        c.try_cast_zk(&f.proposal_id, &3, &b(&f.env, 0x03), &proof_a, &proof_b, &proof_c),
+        Error::InvalidChoice,
+    );
 }
 
 #[test]
@@ -317,6 +435,7 @@ fn wiring_getters_expose_cross_contract_addresses() {
     assert_eq!(c.admin(), f.admin);
     assert_eq!(c.identity_contract(), f.identity);
     assert_eq!(c.proposal_contract(), f.proposal);
+    assert_eq!(c.zk_verifier_contract(), f.verifier);
 }
 
 // ---------------------------------------------------------------------------
