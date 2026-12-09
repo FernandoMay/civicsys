@@ -1,0 +1,14 @@
+{
+  "name": "@brujula/zk-vote-circuit",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Circom Groth16 BN254 membership proof for Brújula Cívica",
+  "scripts": {
+    "build:circuit": "mkdir -p build && circom main.circom --r1cs --wasm --sym -l node_modules -o build"
+  },
+  "devDependencies": {
+    "circomlib": "2.0.5",
+    "circomlibjs": "0.1.7",
+    "snarkjs": "0.7.5"
+  }
+}
