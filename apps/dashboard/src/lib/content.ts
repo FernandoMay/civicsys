@@ -17,7 +17,7 @@ import {
 
 export interface VerificationDimensions {
   availability: "available" | "unavailable" | "not-checked";
-  integrity: "verified" | "failed" | "not-checked";
+  integrity: "verified" | "failed" | "chain-mismatch" | "not-checked";
   semantic: "valid" | "invalid" | "not-checked";
 }
 
@@ -247,9 +247,9 @@ export async function verifyProposalContent(
         return {
           status: "mismatch",
           availability: "available",
-          integrity: "verified",
-          semantic: "invalid",
-          reason: "El contenido íntegro no coincide con los hashes de campos anclados en Stellar.",
+          integrity: "chain-mismatch",
+          semantic: "valid",
+          reason: "El CID autentica los bytes y el esquema es válido, pero uno o más hashes de campos no coinciden con los valores anclados en Stellar.",
         };
       }
 
