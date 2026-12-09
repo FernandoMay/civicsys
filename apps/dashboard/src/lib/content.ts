@@ -93,15 +93,17 @@ function isUnavailableError(error: unknown): boolean {
 }
 
 function isIntegrityFailure(error: unknown): boolean {
+  return error instanceof Error && error.message === "block does not hash to the CID";
+}
+
+function isInvalidUnixFs(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   return (
-    error.message === "block does not hash to the CID" ||
     error.message.includes("filesize does not match") ||
     error.message.includes("blocksizes without links") ||
     error.message.includes("not a file") ||
-    error.message.includes("truncated") ||
-    error.message.includes("bad link field") ||
-    error.message.includes("unsupported wire type")
+    error.message.includes("dag-pb:") ||
+    error.message.includes("unixfs:")
   );
 }
 
@@ -149,6 +151,9 @@ export async function verifyProposalContent(
 
   let sawAvailableBlock = false;
   let integrityFailure = false;
+  let semanticFailure = false;
+  let authenticatedButUnsupported = false;
+  let contentLimitFailure = false;
   let lastError = "Ninguna pasarela IPFS entregó el bloque.";
 
   for (const gateway of GATEWAYS) {
@@ -269,6 +274,18 @@ export async function verifyProposalContent(
         sawAvailableBlock = true;
         integrityFailure = true;
         lastError = error instanceof Error ? error.message : String(error);
+      } else if (error instanceof Error && error.message.includes("content exceeds")) {
+        sawAvailableBlock = true;
+        contentLimitFailure = true;
+        lastError = error.message;
+      } else if (isInvalidUnixFs(error)) {
+        sawAvailableBlock = true;
+        semanticFailure = true;
+        lastError = error instanceof Error ? error.message : String(error);
+      } else if (error instanceof Error && error.message.includes("multi-block UnixFS is not supported")) {
+        sawAvailableBlock = true;
+        authenticatedButUnsupported = true;
+        lastError = error.message;
       } else {
         lastError =
           error instanceof Error && error.name === "AbortError"
@@ -289,6 +306,33 @@ export async function verifyProposalContent(
       integrity: "failed",
       semantic: "not-checked",
       reason: `Ninguna pasarela entregó un bloque válido para el CID: ${lastError}`,
+    };
+  }
+  if (contentLimitFailure) {
+    return {
+      status: "mismatch",
+      availability: "available",
+      integrity: "verified",
+      semantic: "not-checked",
+      reason: `El bloque autenticado excede los límites admitidos: ${lastError}`,
+    };
+  }
+  if (semanticFailure) {
+    return {
+      status: "mismatch",
+      availability: "available",
+      integrity: "verified",
+      semantic: "invalid",
+      reason: `El bloque está autenticado, pero su estructura UnixFS no es válida: ${lastError}`,
+    };
+  }
+  if (authenticatedButUnsupported) {
+    return {
+      status: "unknown",
+      availability: "available",
+      integrity: "verified",
+      semantic: "not-checked",
+      reason: `El bloque raíz está autenticado, pero esta versión no recorre DAG multi-bloque: ${lastError}`,
     };
   }
 
