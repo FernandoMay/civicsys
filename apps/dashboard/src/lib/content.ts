@@ -1,35 +1,42 @@
 /**
- * Off-chain content verification.
+ * Off-chain proposal verification.
  *
- * One implementation, used by the proposal detail AND by the demo status panel.
- * Duplicating it would let one of the two drift until the UI says VERIFIED
- * while the panel counts the same object as broken, which is exactly the sort
- * of quiet divergence this project exists to avoid.
- *
- * The rule the whole module enforces: a gateway response is never proof. The
- * object must parse, match the schema, and its three digests must equal the
- * ones anchored in Soroban. Anything else is MISMATCH or UNKNOWN.
+ * The gateway is an untrusted transport only. The SDK verifies the CID block
+ * before JSON parsing; this module then validates proposal-content@1 and the
+ * three field hashes anchored in Soroban.
  */
 
-import { isValidCid, sha256Utf8, type ProposalView } from "@brugulacivica/sdk";
+import {
+  CODEC_DAG_PB,
+  CODEC_RAW,
+  decodeCid,
+  sha256Utf8,
+  verifyCidContent,
+  type ProposalView,
+} from "@brugulacivica/sdk";
+
+export interface VerificationDimensions {
+  availability: "available" | "unavailable" | "not-checked";
+  integrity: "verified" | "failed" | "not-checked";
+  semantic: "valid" | "invalid" | "not-checked";
+}
 
 export type ContentVerdict =
   | { status: "loading" }
-  | { status: "verified"; title: string; description: string; metadata: string }
-  | { status: "mismatch"; reason: string }
-  | { status: "unknown"; reason: string };
+  | ({ status: "verified"; title: string; description: string; metadata: string } & VerificationDimensions)
+  | ({ status: "mismatch"; reason: string } & VerificationDimensions)
+  | ({ status: "unknown"; reason: string } & VerificationDimensions);
 
-/** Public gateways, tried in order, each with the same timeout. */
+/** Public gateways are interchangeable transports, never trust anchors. */
 const GATEWAYS = [
   "https://gateway.pinata.cloud/ipfs/",
   "https://ipfs.io/ipfs/",
 ] as const;
 
-/** Same ceiling the pinning function enforces, so a viewer cannot be fed more. */
+const MAX_BLOCK_BYTES = 2 * 1024 * 1024;
 const MAX_CONTENT_BYTES = 64 * 1024;
 const GATEWAY_TIMEOUT_MS = 12_000;
 
-/** Shape the pinned object must have, and that the composer produces. */
 interface ProposalContentV1 {
   schema: string;
   title: string;
@@ -40,50 +47,174 @@ interface ProposalContentV1 {
 
 const SCHEMA = "brujula-civica/proposal-content@1";
 
+async function readBoundedBlock(response: Response): Promise<Uint8Array> {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_BLOCK_BYTES) {
+    throw new Error("El bloque supera el límite de transporte de 2 MiB.");
+  }
+
+  if (!response.body) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > MAX_BLOCK_BYTES) {
+      throw new Error("El bloque supera el límite de transporte de 2 MiB.");
+    }
+    return bytes;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BLOCK_BYTES) {
+        await reader.cancel();
+        throw new Error("El bloque supera el límite de transporte de 2 MiB.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
+}
+
+function isUnavailableError(error: unknown): boolean {
+  return error instanceof Error && error.message === "block unavailable from every source";
+}
+
+function isIntegrityFailure(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return (
+    error.message === "block does not hash to the CID" ||
+    error.message.includes("filesize does not match") ||
+    error.message.includes("blocksizes without links") ||
+    error.message.includes("not a file") ||
+    error.message.includes("truncated") ||
+    error.message.includes("bad link field") ||
+    error.message.includes("unsupported wire type")
+  );
+}
+
 /**
- * Fetches the object behind `content_cid` and checks its digests against the
- * chain. Returns UNKNOWN when the content simply cannot be reached — which is
- * not the same as it being wrong.
+ * Verifies three independent facts:
+ * - availability: at least one gateway returned the block;
+ * - integrity: the returned block hashes to the on-chain CID;
+ * - semantics: the authenticated bytes match proposal-content@1 and the
+ *   three field digests anchored in Soroban.
  */
 export async function verifyProposalContent(
   proposal: Pick<ProposalView, "content_cid" | "title_hash" | "description_hash" | "metadata_hash">,
 ): Promise<ContentVerdict> {
-  if (!isValidCid(proposal.content_cid)) {
-    return { status: "unknown", reason: "El CID anclado no tiene un formato reconocible." };
+  let decoded;
+  try {
+    decoded = decodeCid(proposal.content_cid);
+  } catch (error) {
+    return {
+      status: "unknown",
+      availability: "not-checked",
+      integrity: "not-checked",
+      semantic: "not-checked",
+      reason: error instanceof Error ? error.message : "El CID no se pudo interpretar.",
+    };
   }
 
-  let lastError = "No hubo respuesta de las pasarelas IPFS.";
+  if (decoded.codec !== CODEC_RAW && decoded.codec !== CODEC_DAG_PB) {
+    return {
+      status: "unknown",
+      availability: "not-checked",
+      integrity: "not-checked",
+      semantic: "not-checked",
+      reason: `Codec CID no soportado: 0x${decoded.codec.toString(16)}.`,
+    };
+  }
+  if (decoded.multihash.code !== 0x12 || decoded.multihash.digest.byteLength !== 32) {
+    return {
+      status: "unknown",
+      availability: "not-checked",
+      integrity: "not-checked",
+      semantic: "not-checked",
+      reason: "Multihash no soportado: se requiere sha2-256 de 32 bytes.",
+    };
+  }
+
+  let sawAvailableBlock = false;
+  let integrityFailure = false;
+  let lastError = "Ninguna pasarela IPFS entregó el bloque.";
+
   for (const gateway of GATEWAYS) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), GATEWAY_TIMEOUT_MS);
     try {
-      const response = await fetch(`${gateway}${encodeURIComponent(proposal.content_cid)}`, {
-        signal: controller.signal,
-        headers: { accept: "application/json" },
-      });
-      if (!response.ok) {
-        lastError = `Pasarela IPFS respondió HTTP ${response.status}.`;
-        continue;
-      }
-      const text = await response.text();
-      if (new TextEncoder().encode(text).byteLength > MAX_CONTENT_BYTES) {
+      const bytes = await verifyCidContent(
+        proposal.content_cid,
+        async (cid) => {
+          const response = await fetch(`${gateway}${encodeURIComponent(cid)}`, {
+            signal: controller.signal,
+            headers: { accept: "application/vnd.ipld.raw, application/octet-stream, */*" },
+          });
+          if (!response.ok) return null;
+          sawAvailableBlock = true;
+          return readBoundedBlock(response);
+        },
+        { maxBlockBytes: MAX_BLOCK_BYTES, maxContentBytes: MAX_CONTENT_BYTES },
+      );
+
+      if (bytes.byteLength > MAX_CONTENT_BYTES) {
         return {
           status: "mismatch",
-          reason: "El contenido supera el límite admitido de 64 KiB.",
+          availability: "available",
+          integrity: "verified",
+          semantic: "not-checked",
+          reason: "El contenido autenticado supera el límite admitido de 64 KiB.",
         };
       }
+
+      let text: string;
+      try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        return {
+          status: "mismatch",
+          availability: "available",
+          integrity: "verified",
+          semantic: "invalid",
+          reason: "Los bytes autenticados no son UTF-8 válido.",
+        };
+      }
+
       let payload: unknown;
       try {
         payload = JSON.parse(text);
       } catch {
-        return { status: "mismatch", reason: "El CID no contiene JSON válido." };
-      }
-      if (!payload || typeof payload !== "object") {
         return {
           status: "mismatch",
+          availability: "available",
+          integrity: "verified",
+          semantic: "invalid",
+          reason: "Los bytes autenticados no contienen JSON válido.",
+        };
+      }
+
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+        return {
+          status: "mismatch",
+          availability: "available",
+          integrity: "verified",
+          semantic: "invalid",
           reason: "El objeto IPFS no tiene el formato de propuesta esperado.",
         };
       }
+
       const p = payload as Record<string, unknown>;
       if (
         p.schema !== SCHEMA ||
@@ -94,11 +225,14 @@ export async function verifyProposalContent(
       ) {
         return {
           status: "mismatch",
-          reason: "El contenido no cumple brujula-civica/proposal-content@1.",
+          availability: "available",
+          integrity: "verified",
+          semantic: "invalid",
+          reason: "El contenido íntegro no cumple brujula-civica/proposal-content@1.",
         };
       }
-      const c = p as unknown as ProposalContentV1;
 
+      const c = p as unknown as ProposalContentV1;
       const [titleHash, descriptionHash, metadataHash] = await Promise.all([
         sha256Utf8(c.title),
         sha256Utf8(c.description),
@@ -108,26 +242,63 @@ export async function verifyProposalContent(
         titleHash.toLowerCase() === proposal.title_hash.toLowerCase() &&
         descriptionHash.toLowerCase() === proposal.description_hash.toLowerCase() &&
         metadataHash.toLowerCase() === proposal.metadata_hash.toLowerCase();
+
       if (!matches) {
         return {
           status: "mismatch",
-          reason:
-            "Uno o más hashes del contenido recuperado no coinciden con los hashes anclados en Stellar.",
+          availability: "available",
+          integrity: "verified",
+          semantic: "invalid",
+          reason: "El contenido íntegro no coincide con los hashes de campos anclados en Stellar.",
         };
       }
-      return { status: "verified", title: c.title, description: c.description, metadata: c.metadata };
+
+      return {
+        status: "verified",
+        availability: "available",
+        integrity: "verified",
+        semantic: "valid",
+        title: c.title,
+        description: c.description,
+        metadata: c.metadata,
+      };
     } catch (error) {
-      lastError =
-        error instanceof Error && error.name === "AbortError"
-          ? "La pasarela IPFS agotó el tiempo de espera."
-          : error instanceof Error
-            ? error.message
-            : String(error);
+      if (isUnavailableError(error)) {
+        lastError = "La pasarela no dispone del bloque solicitado.";
+      } else if (isIntegrityFailure(error)) {
+        sawAvailableBlock = true;
+        integrityFailure = true;
+        lastError = error instanceof Error ? error.message : String(error);
+      } else {
+        lastError =
+          error instanceof Error && error.name === "AbortError"
+            ? "La pasarela IPFS agotó el tiempo de espera."
+            : error instanceof Error
+              ? error.message
+              : String(error);
+      }
     } finally {
       clearTimeout(timeout);
     }
   }
-  return { status: "unknown", reason: lastError };
+
+  if (integrityFailure) {
+    return {
+      status: "mismatch",
+      availability: "available",
+      integrity: "failed",
+      semantic: "not-checked",
+      reason: `Ninguna pasarela entregó un bloque válido para el CID: ${lastError}`,
+    };
+  }
+
+  return {
+    status: "unknown",
+    availability: sawAvailableBlock ? "available" : "unavailable",
+    integrity: "not-checked",
+    semantic: "not-checked",
+    reason: lastError,
+  };
 }
 
 export { SCHEMA as PROPOSAL_CONTENT_SCHEMA };
