@@ -66,5 +66,5 @@ test("rejects duplicate commitments and unknown leaves", async () => {
   const leaf = toHex32(await primitives.leafFromSecret(secret));
   await assert.rejects(() => buildMembershipTree([leaf, leaf]), /duplicate/);
   const tree = await buildMembershipTree([leaf]);
-  await assert.rejects(() => tree.proofFor(toHex32(123n)), /not in this tree/);
+  assert.throws(() => tree.proofFor(toHex32(123n)), /not in this tree/);
 });
