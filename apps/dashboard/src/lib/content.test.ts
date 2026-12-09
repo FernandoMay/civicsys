@@ -80,6 +80,19 @@ describe("verifyProposalContent — CID, integridad y semántica", () => {
     }
   });
 
+  it("separates a valid CID and schema from field hashes that disagree with Soroban", async () => {
+    const record = await recordFor();
+    responder = async () => new Response(JSON.stringify(payload), { status: 200 });
+    const verdict = await verifyProposalContent({ ...record, title_hash: "0".repeat(64) });
+
+    expect(verdict.status).toBe("mismatch");
+    if (verdict.status === "mismatch") {
+      expect(verdict.availability).toBe("available");
+      expect(verdict.integrity).toBe("chain-mismatch");
+      expect(verdict.semantic).toBe("valid");
+    }
+  });
+
   it("distinguishes gateway unavailability from an integrity mismatch", async () => {
     responder = async () => new Response("", { status: 504 });
     const verdict = await verifyProposalContent(await recordFor());
