@@ -80,7 +80,6 @@ pub struct Tally {
     pub counts: Map<u32, u64>,
     pub public_votes: u64,
     pub commitment_votes: u64,
-    pub zk_votes: u64,
     /// Exact mode when homogeneous; mixed_v1 when more than one mode is present.
     pub verification_mode: Symbol,
 }
@@ -222,18 +221,20 @@ fn get_or_create_tally(env: &Env, proposal_id: u64) -> Tally {
             counts: Map::new(env),
             public_votes: 0,
             commitment_votes: 0,
-            zk_votes: 0,
             verification_mode: Symbol::new(env, "public_v1"),
         })
 }
 
 fn update_verification_mode(env: &Env, tally: &mut Tally) {
+    let zk_votes = tally
+        .total
+        .saturating_sub(tally.public_votes.saturating_add(tally.commitment_votes));
     let modes = (tally.public_votes > 0) as u32
         + (tally.commitment_votes > 0) as u32
-        + (tally.zk_votes > 0) as u32;
+        + (zk_votes > 0) as u32;
     let mode = if modes > 1 {
         "mixed_v1"
-    } else if tally.zk_votes > 0 {
+    } else if zk_votes > 0 {
         "zk_v1"
     } else if tally.commitment_votes > 0 {
         "commitment_v1"
@@ -457,7 +458,7 @@ impl Contract {
 
         let mut t = get_or_create_tally(&env, proposal_id);
         t.total += 1;
-        t.zk_votes += 1;
+        // ZK votes are derived as total - public_votes - commitment_votes.
         update_verification_mode(&env, &mut t);
         let choice_count = t.counts.get(choice).unwrap_or(0);
         t.counts.set(choice, choice_count + 1);

@@ -348,7 +348,7 @@ fn zk_ballot_verifies_before_recording_nullifier_and_tally() {
         &proof_c,
     );
     assert_eq!(t.total, 1);
-    assert_eq!(t.zk_votes, 1);
+    assert_eq!(t.total - t.public_votes - t.commitment_votes, 1);
     assert_eq!(t.public_votes, 0);
     assert_eq!(t.commitment_votes, 0);
     assert_eq!(t.verification_mode, Symbol::new(&f.env, "zk_v1"));
