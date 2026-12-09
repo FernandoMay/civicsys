@@ -90,19 +90,25 @@ export async function buildMembershipTree(commitments) {
   }
   leaves.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
-  const padded = leaves.concat(Array(TREE_CAPACITY - leaves.length).fill(0n));
-  const levels = [padded];
+  // Sparse construction is equivalent to a full 2^16 tree padded with
+  // zero leaves, but hashes only occupied branches plus the 16 zero hashes.
+  const levels = [new Map(leaves.map((leaf, index) => [index, leaf]))];
+  const zeroHashes = [0n];
   for (let level = 0; level < TREE_DEPTH; level++) {
+    zeroHashes.push(primitives.hashPair(zeroHashes[level], zeroHashes[level]));
     const previous = levels[level];
-    const next = new Array(previous.length / 2);
-    for (let i = 0; i < previous.length; i += 2) {
-      next[i / 2] = primitives.hashPair(previous[i], previous[i + 1]);
+    const parents = new Map();
+    const parentIndices = new Set([...previous.keys()].map((index) => Math.floor(index / 2)));
+    for (const parent of parentIndices) {
+      const left = previous.get(parent * 2) ?? zeroHashes[level];
+      const right = previous.get(parent * 2 + 1) ?? zeroHashes[level];
+      parents.set(parent, primitives.hashPair(left, right));
     }
-    levels.push(next);
+    levels.push(parents);
   }
 
   const indexByLeaf = new Map(leaves.map((leaf, index) => [leaf.toString(), index]));
-  const root = levels[TREE_DEPTH][0];
+  const root = levels[TREE_DEPTH].get(0) ?? zeroHashes[TREE_DEPTH];
 
   return {
     depth: TREE_DEPTH,
@@ -116,7 +122,7 @@ export async function buildMembershipTree(commitments) {
       const pathElements = [];
       const pathIndices = [];
       for (let level = 0; level < TREE_DEPTH; level++) {
-        pathElements.push(toHex32(levels[level][index ^ 1]));
+        pathElements.push(toHex32(levels[level].get(index ^ 1) ?? zeroHashes[level]));
         pathIndices.push(index & 1);
         index = Math.floor(index / 2);
       }
