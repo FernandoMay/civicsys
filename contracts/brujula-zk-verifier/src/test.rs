@@ -119,7 +119,7 @@ fn verifies_a_real_bn254_groth16_pairing_fixture() {
     let env = Env::default();
     let (vk, a, b, c, inputs) = fixture(&env);
     let client = deploy(&env, vk);
-    assert!(client.verify_proof(&a, &b, &c, &inputs).unwrap());
+    assert!(client.verify_proof(&a, &b, &c, &inputs));
 }
 
 #[test]
@@ -129,7 +129,7 @@ fn rejects_a_tampered_public_input() {
     let client = deploy(&env, vk);
     let mut wrong = Vec::new(&env);
     wrong.push_back(BytesN::from_array(&env, &decimal_to_be32("22")));
-    assert!(!client.verify_proof(&a, &b, &c, &wrong).unwrap());
+    assert!(!client.verify_proof(&a, &b, &c, &wrong));
 }
 
 #[test]
@@ -138,10 +138,7 @@ fn rejects_wrong_public_input_count() {
     let (vk, a, b, c, _) = fixture(&env);
     let client = deploy(&env, vk);
     let empty = Vec::new(&env);
-    assert_eq!(
-        client.try_verify_proof(&a, &b, &c, &empty),
-        Err(Ok(Error::WrongPublicInputCount))
-    );
+    assert!(!client.verify_proof(&a, &b, &c, &empty));
 }
 
 #[test]
@@ -152,8 +149,5 @@ fn rejects_noncanonical_public_input() {
     let invalid = BytesN::from_array(&env, &[0xff; 32]);
     let mut inputs = Vec::new(&env);
     inputs.push_back(invalid);
-    assert_eq!(
-        client.try_verify_proof(&a, &b, &c, &inputs),
-        Err(Ok(Error::NonCanonicalPublicInput))
-    );
+    assert!(!client.verify_proof(&a, &b, &c, &inputs));
 }

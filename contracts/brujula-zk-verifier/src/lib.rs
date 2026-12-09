@@ -30,8 +30,6 @@ const BN254_FR_MODULUS: [u8; 32] = [
 pub enum Error {
     MissingVerificationKey = 1,
     MalformedVerificationKey = 2,
-    WrongPublicInputCount = 3,
-    NonCanonicalPublicInput = 4,
 }
 
 #[contracttype]
@@ -76,22 +74,22 @@ impl Contract {
         proof_b: BytesN<128>,
         proof_c: BytesN<64>,
         public_inputs: Vec<BytesN<32>>,
-    ) -> Result<bool, Error> {
+    ) -> bool {
         let vk: VerificationKey = env
             .storage()
             .instance()
             .get(&KEY_VK)
-            .ok_or(Error::MissingVerificationKey)?;
+            .unwrap_or_else(|| panic_with_error!(&env, Error::MissingVerificationKey));
 
         if public_inputs.len() > MAX_PUBLIC_INPUTS
             || public_inputs.len() + 1 != vk.ic.len()
         {
-            return Err(Error::WrongPublicInputCount);
+            return false;
         }
 
         for input in public_inputs.iter() {
             if !is_canonical_scalar(&input) {
-                return Err(Error::NonCanonicalPublicInput);
+                return false;
             }
         }
 
@@ -123,7 +121,7 @@ impl Contract {
             .instance()
             .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
 
-        Ok(bn.pairing_check(lhs, rhs))
+        bn.pairing_check(lhs, rhs)
     }
 
     /// Public, non-sensitive verifier metadata for deployment audits.
