@@ -4,11 +4,12 @@ include "circomlib/circuits/poseidon.circom";
 include "circomlib/circuits/bitify.circom";
 include "circomlib/circuits/comparators.circom";
 
-var TREE_DEPTH = 16;
-var LEAF_DOMAIN = 2026120901;
-var NULLIFIER_DOMAIN = 2026120902;
-
 template BrujulaAnonymousVote(depth) {
+    // Circom rejects top-level `var`, so the domain constants live here, where
+    // they are used.
+    var LEAF_DOMAIN = 2026120901;
+    var NULLIFIER_DOMAIN = 2026120902;
+
     // Public inputs, in the exact order consumed by the Soroban verifier:
     // proposal_id, merkle_root, choice, nullifier.
     signal input proposal_id;
@@ -60,8 +61,11 @@ template BrujulaAnonymousVote(depth) {
 
     // The product's only valid choices are 0 (A favor), 1 (En contra),
     // and 2 (Abstención). Choice remains public; this is not a secret ballot.
-    choice * (choice - 1) * (choice - 2) === 0;
+    // Circom only allows quadratic constraints: split the cubic product.
+    signal choice01;
+    choice01 <== choice * (choice - 1);
+    choice01 * (choice - 2) === 0;
 }
 
 component main {public [proposal_id, merkle_root, choice, nullifier]} =
-    BrujulaAnonymousVote(TREE_DEPTH);
+    BrujulaAnonymousVote(16);
