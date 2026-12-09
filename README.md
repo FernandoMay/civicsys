@@ -208,7 +208,7 @@ stellar contract build                       # 4 wasm artifacts + hashes
 
 # sdk + hermes
 pnpm install
-pnpm --filter @brugulacivica/sdk test              # 76 offline tests (verifier, hashing, membership, evidence)
+pnpm --filter @brugulacivica/sdk test              # 85 offline tests (verifier, hashing, membership, evidence, CID/UnixFS)
 pnpm --filter @brugulacivica/hermes test           # 49 deterministic-evidence tests (real HTTP)
 pnpm --filter @brugulacivica/sdk test:live         # 7 live testnet reads
 pnpm --filter @brugulacivica/sdk test:funding      # 4 funded neighbours checked vs Horizon (fail-closed)

@@ -5,7 +5,7 @@ Legend: `[x]` done and verified · `[~]` implemented, not accepted end-to-end ·
 
 ## Verified
 
-- [x] `pnpm --filter @brugulacivica/sdk test` — 76 offline tests (verifier,
+- [x] `pnpm --filter @brugulacivica/sdk test` — 85 offline tests (verifier,
       chain-shape normalisers, hashing, Merkle membership)
 - [x] `pnpm --filter @brugulacivica/hermes test` — 49 deterministic-evidence
       tests, including retrieval against a real HTTP server
