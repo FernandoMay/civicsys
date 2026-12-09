@@ -59,9 +59,10 @@ const COMMITMENT_DOMAIN = "brujula-civica/testnet/roster";
 const COMMITMENT_ATTRIBUTES = "district=00;role=citizen;cohort=commitment-demo";
 
 /**
- * Digest written to `verifier_digest` while no verifier contract exists.
+ * Digest written to `verifier_digest` while no verified verifier is configured
+ * in the live deployment.
  *
- * The contract accepts the field but never checks it, so it carries no proof
+ * The legacy contract accepts the field but never checks it, so it carries no proof
  * either way. Writing the nullifier there would put a misleading value into a
  * permanent on-chain event, so the field instead carries an explicit
  * "unverified" digest that says the same thing the UI says.
@@ -295,8 +296,8 @@ export default function Vote({
           nullifier: prepared.nullifier,
           commitment: prepared.commitment,
           membership_root: prepared.membershipRoot,
-          // No verifier contract exists (RFC §5, phase 4b), so this field
-          // carries no proof. It is left as an explicit "unverified" digest
+          // No circuit-specific verifier is configured in the live deployment,
+          // so this field carries no proof. It is left as an explicit "unverified" digest
           // rather than a reused value, so the published event does not claim
           // a verifier that is not there. Reported UNVERIFIED_COMMITMENT.
           verifier_digest: unverifiedVerifierDigest,

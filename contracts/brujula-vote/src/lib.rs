@@ -5,9 +5,9 @@
 //! Source of truth: docs/rfc/BRUJULA-CIVICA-ARCH-001.md §3.3
 //!
 //! Honesty rule (RFC §0.4): commitment ballots are recorded with
-//! `verification_mode = "commitment_v1"` — **never** `zk_*`. Until a verifier
-//! contract exists (Phase 4), commitment ballots carry membership claims that
-//! are *unverified* and must surface as UNVERIFIED_COMMITMENT off-chain.
+//! `verification_mode = "commitment_v1"` — never `zk_*` unless a verifier is
+//! deployed, configured once, and proven against the production circuit.
+//! Commitment ballots remain unverified membership claims off-chain.
 
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
@@ -349,7 +349,8 @@ impl Contract {
     ///
     /// v0.1 checks: window open, membership root matches the admin-set root,
     /// nullifier unseen. Membership is *claimed*, not proven — the off-chain
-    /// verifier must report UNVERIFIED_COMMITMENT until Phase 4 (`zk_v1`).
+    /// verifier must report UNVERIFIED_COMMITMENT until a circuit-specific
+    /// proof is verified by the configured on-chain verifier.
     pub fn cast_commitment(
         env: Env,
         proposal_id: u64,
