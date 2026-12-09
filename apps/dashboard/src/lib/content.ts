@@ -103,7 +103,9 @@ function isInvalidUnixFs(error: unknown): boolean {
     error.message.includes("blocksizes without links") ||
     error.message.includes("not a file") ||
     error.message.includes("dag-pb:") ||
-    error.message.includes("unixfs:")
+    error.message.includes("unixfs:") ||
+    error.message.includes("truncated varint") ||
+    error.message.includes("varint is too long")
   );
 }
 
@@ -117,7 +119,7 @@ function isInvalidUnixFs(error: unknown): boolean {
 export async function verifyProposalContent(
   proposal: Pick<ProposalView, "content_cid" | "title_hash" | "description_hash" | "metadata_hash">,
 ): Promise<ContentVerdict> {
-  let decoded;
+  let decoded: ReturnType<typeof decodeCid>;
   try {
     decoded = decodeCid(proposal.content_cid);
   } catch (error) {
