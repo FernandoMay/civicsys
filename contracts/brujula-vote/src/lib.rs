@@ -63,6 +63,8 @@ pub enum Error {
     RotationNotReady = 12,
     InvalidChoice = 13,
     InvalidProof = 14,
+    ZkVerifierNotConfigured = 15,
+    ZkVerifierAlreadyConfigured = 16,
 }
 
 /// Delay before a scheduled admin rotation takes effect (seconds).
@@ -278,13 +280,7 @@ fn require_open(env: &Env, proposal_id: u64) {
 
 #[contractimpl]
 impl Contract {
-    pub fn __constructor(
-        env: Env,
-        admin: Address,
-        identity: Address,
-        proposal: Address,
-        zk_verifier: Address,
-    ) {
+    pub fn __constructor(env: Env, admin: Address, identity: Address, proposal: Address) {
         // Bootstrap: a single signer. Widen with `set_signers`, which requires
         // the current signers, so control is never narrowed silently.
         let mut set = soroban_sdk::Vec::new(&env);
@@ -298,7 +294,6 @@ impl Contract {
         env.storage()
             .instance()
             .set(&symbol_short!("proposal"), &proposal);
-        env.storage().instance().set(&KEY_VERIFIER, &zk_verifier);
         touch_admin(&env);
     }
 
@@ -406,6 +401,18 @@ impl Contract {
         t
     }
 
+    /// Configure the immutable verifier address once. The verifier contract
+    /// itself pins its Groth16 verification key in its constructor. [admin]
+    pub fn set_zk_verifier(env: Env, verifier: Address) -> Result<(), Error> {
+        require_admin(&env);
+        if env.storage().instance().has(&KEY_VERIFIER) {
+            return Err(Error::ZkVerifierAlreadyConfigured);
+        }
+        env.storage().instance().set(&KEY_VERIFIER, &verifier);
+        touch_admin(&env);
+        Ok(())
+    }
+
     /// Submit a permissionless Groth16 ballot. The contract constructs the
     /// public inputs from on-chain state; callers cannot substitute a root or
     /// proposal id inside the proof statement.
@@ -439,7 +446,7 @@ impl Contract {
             .storage()
             .instance()
             .get(&KEY_VERIFIER)
-            .unwrap_or_else(|| panic_with_error!(&env, Error::NotAdmin));
+            .unwrap_or_else(|| panic_with_error!(&env, Error::ZkVerifierNotConfigured));
         let verifier = ZkVerifierClient::new(&env, &verifier_addr);
 
         let mut public_inputs = soroban_sdk::Vec::new(&env);
@@ -558,11 +565,8 @@ impl Contract {
         instance_get_address(&env, symbol_short!("proposal"))
     }
 
-    pub fn zk_verifier_contract(env: Env) -> Address {
-        env.storage()
-            .instance()
-            .get(&KEY_VERIFIER)
-            .unwrap_or_else(|| panic_with_error!(&env, Error::NotAdmin))
+    pub fn zk_verifier_contract(env: Env) -> Option<Address> {
+        env.storage().instance().get(&KEY_VERIFIER)
     }
 
     pub fn get_tally(env: Env, proposal_id: u64) -> Option<Tally> {

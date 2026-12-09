@@ -100,13 +100,9 @@ fn fixture() -> Fixture {
     let verifier_id = env.register(MockZkVerifier, ());
     let vote_id = env.register(
         Contract,
-        (
-            admin.clone(),
-            identity_id.clone(),
-            proposal_id_addr.clone(),
-            verifier_id.clone(),
-        ),
+        (admin.clone(), identity_id.clone(), proposal_id_addr.clone()),
     );
+    ContractClient::new(&env, &vote_id).set_zk_verifier(&verifier_id);
 
     Fixture {
         env,
@@ -435,7 +431,7 @@ fn wiring_getters_expose_cross_contract_addresses() {
     assert_eq!(c.admin(), f.admin);
     assert_eq!(c.identity_contract(), f.identity);
     assert_eq!(c.proposal_contract(), f.proposal);
-    assert_eq!(c.zk_verifier_contract(), f.verifier);
+    assert_eq!(c.zk_verifier_contract(), Some(f.verifier));
 }
 
 // ---------------------------------------------------------------------------
