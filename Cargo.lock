@@ -246,6 +246,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "brujula-zk-verifier"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "bs58"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
