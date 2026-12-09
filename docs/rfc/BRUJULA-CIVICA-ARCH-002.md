@@ -107,9 +107,11 @@ vector from:
 - the requested choice,
 - the submitted nullifier.
 
-It checks the proposal is open, the choice is allowed, the root exists, the
-nullifier has not been used, and the verifier returns true. Only then does it
-store the nullifier, increment the tally, and emit the ZK ballot event.
+The verifier address is configured once after vote-contract deployment by
+the admin through set_zk_verifier; it cannot be replaced. It checks the
+proposal is open, the choice is allowed, the root exists, the nullifier has
+not been used, and the verifier returns true. Only then does it store the
+nullifier, increment the tally, and emit the ZK ballot event.
 
 The call is permissionless: no voter wallet is required to authenticate the
 ballot. This is necessary so a shared relayer can submit it without placing the
@@ -195,10 +197,10 @@ Until all required gates pass, the dashboard must continue to say
 
 ## 8. Deployment implications
 
-The vote contract constructor and cross-contract wiring change. Deploy the
-verifier with the immutable verification key, then deploy a new vote contract
-wired to the verifier and the current identity/proposal contracts. Redeploy the
-contract set where constructor-address consistency requires it. Record every
+Deploy the verifier with the immutable verification key. Deploy the updated
+vote contract with its existing identity/proposal wiring, then configure the
+verifier address exactly once through set_zk_verifier. The verifier contract's
+key and the vote contract's verifier address are both immutable after setup. Record every
 contract address, deployment transaction, ledger, WASM hash, and verification
 key digest in deployments/testnet.json.
 

@@ -91,9 +91,8 @@ export interface TallyView {
   public_votes: bigint;
   commitment_votes: bigint;
   /**
-   * Strongest verification mode present. v0.1 may only ever be
-   * `public_v1` or `commitment_v1` — `zk_*` requires a deployed verifier
-   * (Phase 4) and is reported as unproven until then.
+   * Homogeneous mode or mixed_v1. ZK ballots are inferred as
+   * total - public_votes - commitment_votes to preserve the existing XDR schema.
    */
   verification_mode: string;
 }

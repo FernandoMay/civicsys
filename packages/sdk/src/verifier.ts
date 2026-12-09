@@ -32,9 +32,10 @@ export const KNOWN_MODES = ["public_v1", "commitment_v1", "zk_v1", "mixed_v1"] a
 
 export interface VerifyOptions {
   /**
-   * Only set true when a ZK verifier contract is deployed AND its address is
-   * recorded in verified deployment evidence. Default false: `zk_*` modes are
-   * reported as `unknown`, never as verified anonymity (RFC §0.2/§5).
+   * Only set true after the verifier address, WASM hash, verification-key
+   * digest, and a live valid/invalid proof pair are independently checked.
+   * Default false: ZK modes remain unknown. A shared relayer is separately
+   * required to hide the voter's transaction source account.
    */
   zkVerifierDeployed?: boolean;
 }
