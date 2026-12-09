@@ -102,7 +102,9 @@ fn fixture() -> Fixture {
         Contract,
         (admin.clone(), identity_id.clone(), proposal_id_addr.clone()),
     );
-    ContractClient::new(&env, &vote_id).set_zk_verifier(&verifier_id);
+    ContractClient::new(&env, &vote_id)
+        .set_zk_verifier(&verifier_id)
+        .unwrap();
 
     Fixture {
         env,
