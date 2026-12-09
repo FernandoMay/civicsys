@@ -25,8 +25,10 @@ export interface VerificationResult {
   mode: string | null;
 }
 
-/** Modes v0.1 can honestly claim (RFC §5: no `zk_*` without a verifier). */
-export const KNOWN_MODES = ["public_v1", "commitment_v1"] as const;
+/** Modes implemented by the vote contract. ZK modes stay unknown until the
+ * verifier deployment is independently evidenced by the caller.
+ */
+export const KNOWN_MODES = ["public_v1", "commitment_v1", "zk_v1", "mixed_v1"] as const;
 
 export interface VerifyOptions {
   /**
@@ -71,17 +73,23 @@ export function verifyTally(
   const checks: Check[] = [];
   const mode = String(tally.verification_mode);
 
-  // 1. mode must be one this version can honestly claim
-  if ((KNOWN_MODES as readonly string[]).includes(mode)) {
-    checks.push({ id: "mode_recognized", state: true, detail: `mode=${mode}` });
-  } else if (mode.startsWith("zk_")) {
+  const knownModeVotes = tally.public_votes + tally.commitment_votes;
+  const zkVotes = tally.total - knownModeVotes;
+  const includesZkVotes = zkVotes > 0n;
+  const hasZkMode = mode === "zk_v1" || (mode === "mixed_v1" && includesZkVotes);
+
+  // 1. A ZK tally is only recognized when deployment evidence confirms the
+  // verifier address and code. A mixed tally with ZK ballots has the same gate.
+  if (hasZkMode) {
     checks.push({
       id: "mode_recognized",
-      state: opts.zkVerifierDeployed ? "unknown" : "unknown",
+      state: opts.zkVerifierDeployed ? true : "unknown",
       detail: opts.zkVerifierDeployed
-        ? `mode=${mode}: verifier deployed but anonymity not independently verified`
-        : `mode=${mode}: no verified ZK verifier exists yet (RFC §5) — cannot claim anonymity`,
+        ? `mode=${mode}: verifier deployment evidence supplied; transaction-layer anonymity still depends on relayer use`
+        : `mode=${mode}: ZK verifier deployment is not yet independently evidenced`,
     });
+  } else if ((KNOWN_MODES as readonly string[]).includes(mode)) {
+    checks.push({ id: "mode_recognized", state: true, detail: `mode=${mode}` });
   } else {
     checks.push({
       id: "mode_recognized",
@@ -117,43 +125,47 @@ export function verifyTally(
     });
   }
 
-  // 4. total == public + commitment
+  // 4. Known-mode counts may never exceed total. The remainder is the
+  // derived ZK count because the on-chain Tally schema stays backward-compatible.
+  const splitOk = tally.total >= 0n && knownModeVotes <= tally.total;
   checks.push({
-    id: "total_equals_mode_split",
-    state: tally.public_votes + tally.commitment_votes === tally.total,
-    detail: `public=${tally.public_votes} commitment=${tally.commitment_votes} total=${tally.total}`,
+    id: "total_covers_mode_split",
+    state: splitOk,
+    detail: `public=${tally.public_votes} commitment=${tally.commitment_votes} zk=${zkVotes} total=${tally.total}`,
   });
 
-  // 5. mode must be consistent with the split
+  // 5. The stored mode must exactly describe which ballot classes are present.
+  const publicPresent = tally.public_votes > 0n;
+  const commitmentPresent = tally.commitment_votes > 0n;
+  const zkPresent = zkVotes > 0n;
+  const presentModes = [publicPresent, commitmentPresent, zkPresent].filter(Boolean).length;
+  let modeConsistent = false;
+  let modeDetail = "";
   if (mode === "public_v1") {
-    checks.push({
-      id: "mode_consistent_with_split",
-      state: tally.commitment_votes === 0n,
-      detail:
-        tally.commitment_votes === 0n
-          ? "public mode with zero commitment ballots"
-          : `public_v1 but commitment_votes=${tally.commitment_votes}`,
-    });
+    modeConsistent = publicPresent && !commitmentPresent && !zkPresent;
+    modeDetail = "public_v1 requires only public ballots";
   } else if (mode === "commitment_v1") {
-    checks.push({
-      id: "mode_consistent_with_split",
-      state: tally.commitment_votes > 0n,
-      detail:
-        tally.commitment_votes > 0n
-          ? "commitment mode with commitment ballots present"
-          : "commitment_v1 but commitment_votes=0",
-    });
-  } else {
-    checks.push({
-      id: "mode_consistent_with_split",
-      state: "unknown",
-      detail: "cannot assess split consistency for unproven mode",
-    });
+    modeConsistent = commitmentPresent && !publicPresent && !zkPresent;
+    modeDetail = "commitment_v1 requires only commitment ballots";
+  } else if (mode === "zk_v1") {
+    modeConsistent = zkPresent && !publicPresent && !commitmentPresent;
+    modeDetail = "zk_v1 requires only ZK ballots";
+  } else if (mode === "mixed_v1") {
+    modeConsistent = presentModes > 1;
+    modeDetail = "mixed_v1 requires at least two ballot classes";
   }
+  checks.push({
+    id: "mode_consistent_with_split",
+    state: modeConsistent,
+    detail: modeDetail || `unrecognized mode=${mode}`,
+  });
 
-  // 6. no negative tallies
+  // 6. no negative or impossible mode counts
   const nonNegative =
-    tally.total >= 0n && tally.public_votes >= 0n && tally.commitment_votes >= 0n;
+    tally.total >= 0n &&
+    tally.public_votes >= 0n &&
+    tally.commitment_votes >= 0n &&
+    splitOk;
   checks.push({
     id: "votes_non_negative",
     state: nonNegative,

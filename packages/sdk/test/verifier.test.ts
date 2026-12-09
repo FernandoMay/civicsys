@@ -30,7 +30,7 @@ describe("verifyTally", () => {
     expect(r.checks.every((c) => c.state === true)).toBe(true);
   });
 
-  it("verifies an honest mixed tally in commitment_v1 mode", () => {
+  it("verifies an honest public+commitment tally in mixed_v1 mode", () => {
     const t = tally({
       total: 4n,
       counts: new Map([
@@ -39,7 +39,7 @@ describe("verifyTally", () => {
       ]),
       public_votes: 2n,
       commitment_votes: 2n,
-      verification_mode: "commitment_v1",
+      verification_mode: "mixed_v1",
     });
     expect(verifyTally(t).verdict).toBe("verified");
   });
@@ -68,12 +68,12 @@ describe("verifyTally", () => {
       total: 5n,
       counts: new Map([[0, 5n]]),
       public_votes: 3n,
-      commitment_votes: 1n, // 3+1 != 5
-      verification_mode: "commitment_v1",
+      commitment_votes: 1n,
+      verification_mode: "commitment_v1", // total also implies one ZK ballot
     });
     const r = verifyTally(t);
     expect(r.verdict).toBe("mismatch");
-    expect(r.checks.find((c) => c.id === "total_equals_mode_split")?.state).toBe(false);
+    expect(r.checks.find((c) => c.id === "mode_consistent_with_split")?.state).toBe(false);
   });
 
   it("detects public mode carrying commitment ballots as mismatch", () => {
@@ -89,16 +89,25 @@ describe("verifyTally", () => {
     expect(r.checks.find((c) => c.id === "mode_consistent_with_split")?.state).toBe(false);
   });
 
-  it("never claims anonymity for zk_* modes without a verified verifier", () => {
+  it("keeps a ZK tally unknown until verifier deployment evidence is supplied", () => {
     const t = tally({
       total: 1n,
       counts: new Map([[0, 1n]]),
-      commitment_votes: 1n,
       verification_mode: "zk_v1",
     });
     expect(verifyTally(t).verdict).toBe("unknown");
-    // even with the flag set, an independently verified proof is required
-    expect(verifyTally(t, { zkVerifierDeployed: true }).verdict).toBe("unknown");
+    expect(verifyTally(t, { zkVerifierDeployed: true }).verdict).toBe("verified");
+  });
+
+  it("keeps mixed ZK tallies unknown until verifier deployment evidence is supplied", () => {
+    const t = tally({
+      total: 2n,
+      counts: new Map([[0, 2n]]),
+      public_votes: 1n,
+      verification_mode: "mixed_v1",
+    });
+    expect(verifyTally(t).verdict).toBe("unknown");
+    expect(verifyTally(t, { zkVerifierDeployed: true }).verdict).toBe("verified");
   });
 
   it("flags unknown verification modes as mismatch", () => {
@@ -117,8 +126,7 @@ describe("verifyTally", () => {
     expect(verifyTally(t).verdict).toBe("mismatch");
   });
 
-  it("exposes exactly the v0.1 honest modes", () => {
-    expect([...KNOWN_MODES]).toEqual(["public_v1", "commitment_v1"]);
-    expect(KNOWN_MODES.some((m) => m.startsWith("zk"))).toBe(false);
+  it("exposes only modes implemented by the vote contract", () => {
+    expect([...KNOWN_MODES]).toEqual(["public_v1", "commitment_v1", "zk_v1", "mixed_v1"]);
   });
 });
