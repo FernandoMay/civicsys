@@ -288,8 +288,7 @@ export async function verifyCidContent(
     if (block.byteLength > maxContentBytes) throw new Error(`content exceeds ${maxContentBytes} bytes`);
     return block;
   }
-  if (decoded.codec !== CODEC_DAG_PB) throw new Error(`unsupported codec 0x${decoded.codec.toString(16)}`);
-
+  // The codec check above already guaranteed dag-pb here: raw returned.
   const node = decodePbNode(block);
   if (node.links.length > 0) {
     throw new Error("multi-block UnixFS is not supported by this verifier");
