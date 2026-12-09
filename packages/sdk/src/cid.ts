@@ -267,6 +267,13 @@ export async function verifyCidContent(
   if (decoded.multihash.code !== MULTIHASH_SHA2_256) {
     throw new Error(`unsupported multihash 0x${decoded.multihash.code.toString(16)}`);
   }
+  if (decoded.multihash.digest.byteLength !== 32) {
+    throw new Error("sha2-256 multihash must contain exactly 32 digest bytes");
+  }
+  // Reject unsupported codecs before contacting an untrusted gateway.
+  if (decoded.codec !== CODEC_RAW && decoded.codec !== CODEC_DAG_PB) {
+    throw new Error(`unsupported codec 0x${decoded.codec.toString(16)}`);
+  }
 
   const block = await fetchBlock(cid);
   if (block === null) throw new Error("block unavailable from every source");
