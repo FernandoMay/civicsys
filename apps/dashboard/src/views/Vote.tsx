@@ -523,7 +523,7 @@ export default function Vote({
               <div className="flex gap-space-xs items-start">
                 <span className="material-symbols-outlined text-outline text-[18px] mt-0.5" aria-hidden="true">shield</span>
                 <p className="font-body-sm text-body-sm text-on-surface-variant">
-                  <strong>Nota de privacidad:</strong> este voto va firmado por tu
+                  <strong>Anonimato ZK: NO EXISTE.</strong> Este voto va firmado por tu
                   dirección de cartera y es <strong>públicamente visible</strong> en
                   la cadena. No es anónimo. La modalidad{" "}
                   <code className="font-code-sm text-code-sm font-semibold">commitment_v1</code>{" "}
