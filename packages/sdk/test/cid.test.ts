@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockCid, CODEC_DAG_PB, CODEC_RAW, decodeCid, verifyCidContent } from "../src/cid.js";
+import { blockCid, CODEC_DAG_PB, CODEC_RAW, decodeCid, encodeCidV1, verifyCidContent } from "../src/cid.js";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -134,5 +134,28 @@ describe("verifyCidContent", () => {
     await expect(
       verifyCidContent(cid, async () => node, { maxContentBytes: data.length - 1 }),
     ).rejects.toThrow(/exceeds/);
+  });
+
+  it("rejects an unsupported multihash before fetching anything", async () => {
+    const notSha256 = encodeCidV1(CODEC_DAG_PB, Uint8Array.from([0x00, 0x20, ...new Uint8Array(32)]));
+    await expect(verifyCidContent(notSha256, async () => null)).rejects.toThrow(/unsupported multihash/);
+  });
+
+  it("rejects an unsupported codec even when the bytes hash correctly", async () => {
+    const bytes = enc.encode("x");
+    const cid = await blockCid(0x99, bytes);
+    await expect(verifyCidContent(cid, async () => bytes)).rejects.toThrow(/unsupported codec/);
+  });
+
+  it("rejects declared blocksizes when there are no links", async () => {
+    const unixfs = concat(
+      varintField(1, 2),
+      bytesField(2, data),
+      varintField(3, data.length),
+      varintField(4, data.length),
+    );
+    const node = bytesField(1, unixfs);
+    const cid = await blockCid(CODEC_DAG_PB, node);
+    await expect(verifyCidContent(cid, async () => node)).rejects.toThrow(/blocksizes/);
   });
 });

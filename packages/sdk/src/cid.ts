@@ -202,12 +202,14 @@ interface UnixFsData {
   type: number;
   data: Uint8Array;
   filesize: number | null;
+  blocksizes: number[];
 }
 
 function decodeUnixFs(bytes: Uint8Array): UnixFsData {
   let type = 0;
   let data: Uint8Array = new Uint8Array();
   let filesize: number | null = null;
+  const blocksizes: number[] = [];
   let pos = 0;
   while (pos < bytes.length) {
     const [tag, p1] = readVarint(bytes, pos);
@@ -217,6 +219,7 @@ function decodeUnixFs(bytes: Uint8Array): UnixFsData {
       const [value, p2] = readVarint(bytes, p1);
       if (field === 1) type = value;
       else if (field === 3) filesize = value;
+      else if (field === 4) blocksizes.push(value);
       pos = p2;
     } else if (wire === 2) {
       const [len, p2] = readVarint(bytes, p1);
@@ -227,7 +230,7 @@ function decodeUnixFs(bytes: Uint8Array): UnixFsData {
       throw new Error(`unixfs: unsupported wire type ${wire}`);
     }
   }
-  return { type, data, filesize };
+  return { type, data, filesize, blocksizes };
 }
 
 export interface CidLimits {
@@ -288,6 +291,10 @@ export async function verifyCidContent(
   // 2 = file, 0 = raw. Directories, symlinks and HAMT shards are not files.
   if (unixfs.type !== 2 && unixfs.type !== 0) {
     throw new Error(`UnixFS type ${unixfs.type} is not a file`);
+  }
+  if (unixfs.blocksizes.length > 0) {
+    // blocksizes describe the children of a multi-block file; there are none here.
+    throw new Error("UnixFS declares blocksizes without links");
   }
   if (unixfs.filesize !== null && unixfs.filesize !== unixfs.data.length) {
     throw new Error("UnixFS filesize does not match the data");
