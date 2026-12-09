@@ -52,7 +52,7 @@
                               "symbol": "beta"
                             },
                             "val": {
-                              "bytes": "13b17fbabb4503a417ab241829ec6064eba616929f2ed27016bb131e14dcebdc03ef45054bb4b0935f9f26cbababf57607de600abcf6a6d7a86102fe80fd3ce525000258fbda84326c4c90774d97477d6f95e64b2b9e768de0898840ab9f126715c9e1ec07d807299b94164e188e13ebbe0b03dd7651c03ee60a31a2ea15013e"
+                              "bytes": "03ef45054bb4b0935f9f26cbababf57607de600abcf6a6d7a86102fe80fd3ce513b17fbabb4503a417ab241829ec6064eba616929f2ed27016bb131e14dcebdc15c9e1ec07d807299b94164e188e13ebbe0b03dd7651c03ee60a31a2ea15013e25000258fbda84326c4c90774d97477d6f95e64b2b9e768de0898840ab9f1267"
                             }
                           },
                           {
@@ -60,7 +60,7 @@
                               "symbol": "delta"
                             },
                             "val": {
-                              "bytes": "12ef04fed4bcb047e9a26de2a52db0f0e394c84a00d1135b0b81a5e74b016c4b2ea6db951af7f8625c27adb1ff2f42cdace4fa320ae9adcb04fc185fc9c7b4fa1a78ce138980c2f6e4fb8f150d3675ea126e07b0baf199df5cc3b70d789f1b050a0d88d6ec024ecc162742e2160fba4835a2dbef10a9abd67c06cc3edc158708"
+                              "bytes": "2ea6db951af7f8625c27adb1ff2f42cdace4fa320ae9adcb04fc185fc9c7b4fa12ef04fed4bcb047e9a26de2a52db0f0e394c84a00d1135b0b81a5e74b016c4b0a0d88d6ec024ecc162742e2160fba4835a2dbef10a9abd67c06cc3edc1587081a78ce138980c2f6e4fb8f150d3675ea126e07b0baf199df5cc3b70d789f1b05"
                             }
                           },
                           {
@@ -68,7 +68,7 @@
                               "symbol": "gamma"
                             },
                             "val": {
-                              "bytes": "20c64e9fb4880104e5c1fb6e0965a6ada55f17b87c149d6ca263eee2a99ddf1c1a5e64359aff36856762e3ec218f0b1d8d56b06e4e36e03f27574dff03db1b14024021f4610b2793415fb69a1a57389548b86c318a06eae366e623b70ac010ae189b3d11ad93c2691e070afcb566b7a69d7a8d5e70e00b7fddd97ce2f4fceb70"
+                              "bytes": "1a5e64359aff36856762e3ec218f0b1d8d56b06e4e36e03f27574dff03db1b1420c64e9fb4880104e5c1fb6e0965a6ada55f17b87c149d6ca263eee2a99ddf1c189b3d11ad93c2691e070afcb566b7a69d7a8d5e70e00b7fddd97ce2f4fceb70024021f4610b2793415fb69a1a57389548b86c318a06eae366e623b70ac010ae"
                             }
                           },
                           {

@@ -25,13 +25,16 @@ fn g1(env: &Env, x: &str, y: &str) -> BytesN<64> {
     BytesN::from_array(env, &bytes)
 }
 
-// Gnark/snarkjs-compatible Fq2 order: c1 || c0 for X, then c1 || c0 for Y.
+// Soroban BN254 Fq2 order: c0 || c1 for X, then c0 || c1 for Y. The gnark
+// fixture lists c1 first, so the arguments are still (x1, x0, y1, y0) and the
+// serialisation swaps them. Measured, not guessed: with c1 first the host
+// rejects the point as not on the curve; with c0 first the pairing verifies.
 fn g2(env: &Env, x1: &str, x0: &str, y1: &str, y0: &str) -> BytesN<128> {
     let mut bytes = [0u8; 128];
-    bytes[0..32].copy_from_slice(&decimal_to_be32(x1));
-    bytes[32..64].copy_from_slice(&decimal_to_be32(x0));
-    bytes[64..96].copy_from_slice(&decimal_to_be32(y1));
-    bytes[96..128].copy_from_slice(&decimal_to_be32(y0));
+    bytes[0..32].copy_from_slice(&decimal_to_be32(x0));
+    bytes[32..64].copy_from_slice(&decimal_to_be32(x1));
+    bytes[64..96].copy_from_slice(&decimal_to_be32(y0));
+    bytes[96..128].copy_from_slice(&decimal_to_be32(y1));
     BytesN::from_array(env, &bytes)
 }
 
