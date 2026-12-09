@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { blockCid, CODEC_DAG_PB, CODEC_RAW, decodeCid, encodeCidV1, verifyCidContent } from "../src/cid.js";
 
 const enc = new TextEncoder();
@@ -141,10 +141,19 @@ describe("verifyCidContent", () => {
     await expect(verifyCidContent(notSha256, async () => null)).rejects.toThrow(/unsupported multihash/);
   });
 
-  it("rejects an unsupported codec even when the bytes hash correctly", async () => {
+  it("rejects an unsupported codec before fetching any block", async () => {
     const bytes = enc.encode("x");
     const cid = await blockCid(0x99, bytes);
-    await expect(verifyCidContent(cid, async () => bytes)).rejects.toThrow(/unsupported codec/);
+    const fetchBlock = vi.fn(async () => bytes);
+    await expect(verifyCidContent(cid, fetchBlock)).rejects.toThrow(/unsupported codec/);
+    expect(fetchBlock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a sha2-256 multihash with a non-32-byte digest before fetching", async () => {
+    const malformed = encodeCidV1(CODEC_RAW, Uint8Array.from([0x12, 0x01, 0x00]));
+    const fetchBlock = vi.fn(async () => enc.encode("unused"));
+    await expect(verifyCidContent(malformed, fetchBlock)).rejects.toThrow(/exactly 32/);
+    expect(fetchBlock).not.toHaveBeenCalled();
   });
 
   it("rejects declared blocksizes when there are no links", async () => {
