@@ -60,8 +60,8 @@ describe("ProposalContent — CID-backed evidence", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<ProposalContent proposal={proposal} />);
     expect(await screen.findByText("[MISMATCH] Evidencia no válida")).toBeInTheDocument();
-    expect(screen.getByText("Verificada contra CID")).toBeInTheDocument();
-    expect(screen.getByText("Inválido")).toBeInTheDocument();
+    expect(screen.getByText("CID válido; hashes de cadena no coinciden")).toBeInTheDocument();
+    expect(screen.getByText("Esquema válido")).toBeInTheDocument();
     expect(screen.queryByText("Contenido manipulado")).toBeNull();
   });
 });
