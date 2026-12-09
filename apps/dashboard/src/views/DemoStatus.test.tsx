@@ -43,7 +43,8 @@ function renderPanel(over: Partial<Parameters<typeof DemoStatus>[0]> = {}) {
     reportCount: ok(7n),
     ledger: 5_147_229,
     verifiableProposals: 0,
-    unverifiableProposals: 4,
+    mismatchProposals: 4,
+    unknownProposals: 0,
     ...over,
   };
   return render(<DemoStatus {...props} />);
@@ -127,14 +128,15 @@ describe("DemoStatus", () => {
 
   // The exact state of the branch today: four records, zero readable.
   it("marks content unavailable when nothing is verifiable, and says which records", () => {
-    renderPanel({ verifiableProposals: 0, unverifiableProposals: 4 });
-    expect(screen.getByText(/Las 4 iniciativas registradas/)).toBeInTheDocument();
+    renderPanel({ verifiableProposals: 0, mismatchProposals: 4, unknownProposals: 0 });
+    expect(screen.getByText(/4 iniciativas con integridad fallida/)).toBeInTheDocument();
     expect(screen.getByText(/MISMATCH/)).toBeInTheDocument();
   });
 
   it("marks content verifiable as soon as one proposal checks out", () => {
-    renderPanel({ verifiableProposals: 1, unverifiableProposals: 3 });
+    renderPanel({ verifiableProposals: 1, mismatchProposals: 2, unknownProposals: 1 });
     expect(screen.getByText(/1 iniciativa\(s\) se recuperan/)).toBeInTheDocument();
+    expect(screen.getByText(/2 con integridad fallida y 1 no comprobables/)).toBeInTheDocument();
     expect(screen.queryByText(/1 iniciativa\(s\) se recuperan/)).toBeInTheDocument();
   });
 
