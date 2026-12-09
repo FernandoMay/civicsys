@@ -60,7 +60,7 @@ export async function createZkPrimitives() {
       const id = field(proposalId, "proposal_id");
       return hash(secret, id, NULLIFIER_DOMAIN);
     },
-    async hashPair(left, right) {
+    hashPair(left, right) {
       return hash(field(left, "left node"), field(right, "right node"));
     },
   };
@@ -96,7 +96,7 @@ export async function buildMembershipTree(commitments) {
     const previous = levels[level];
     const next = new Array(previous.length / 2);
     for (let i = 0; i < previous.length; i += 2) {
-      next[i / 2] = await primitives.hashPair(previous[i], previous[i + 1]);
+      next[i / 2] = primitives.hashPair(previous[i], previous[i + 1]);
     }
     levels.push(next);
   }

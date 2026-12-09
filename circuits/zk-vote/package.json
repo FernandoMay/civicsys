@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "description": "Circom Groth16 BN254 membership proof for Brújula Cívica",
   "scripts": {
-    "build:circuit": "mkdir -p build && circom main.circom --r1cs --wasm --sym -l node_modules -o build"
+    "build:circuit": "mkdir -p build && circom main.circom --r1cs --wasm --sym -l node_modules -o build",
+    "test": "node --test"
   },
   "devDependencies": {
     "circomlib": "2.0.5",
