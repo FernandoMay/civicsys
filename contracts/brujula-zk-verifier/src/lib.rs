@@ -131,3 +131,6 @@ impl Contract {
 }
 
 mod test;
+
+#[cfg(test)]
+mod own_fixture;
